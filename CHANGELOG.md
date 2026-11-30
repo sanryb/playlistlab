@@ -1,15 +1,17 @@
-# PlaylistLab v2 — poprawki użyteczności
+# Historia zmian
 
-Kopia projektu `playlistlab-frontend` z poprawionym interfejsem. Oryginał pozostał bez zmian.
+## 0.3.0 — porządki w projekcie
 
-## Jak uruchomić
-Kliknij dwukrotnie **„Uruchom aplikacje.cmd”**. Przy pierwszym uruchomieniu skrypt podłączy biblioteki
-z folderu `playlistlab-frontend` (łącze katalogów — nic nie kopiuje i nie zmienia oryginału),
-a potem otworzy http://127.0.0.1:5175/. Oryginał i kopia mogą działać jednocześnie.
+- Usunięty martwy kod: stary interfejs „DJ Set Planner” (`App.tsx`, ok. 1900 linii), moduł szkiców kolejności, nieużywane komponenty (odtwarzacz, stary sidebar, ikony) i funkcje (stare układanie po osadzeniach audio, eksport M3U) wraz z ich testami, 37 nieużywanych ikon SVG.
+- Style przeniesione do `src/styles/` z jednym plikiem wejściowym `index.css`; usunięte 534 reguły CSS dla klas, których nie ma w kodzie. Wygląd sprawdzony porównaniem zrzutów 18 ekranów w trzech szerokościach — bez zmian.
+- `FriendlyApp.tsx` podzielony na `App.tsx` (szkielet i trasy) oraz `PlanWorkspace.tsx` (widok planu).
+- Cały kod sformatowany Prettierem (zamiast komponentów zapisanych w jednej linii).
+- Poprawka: przykładowe plany miały przy pierwszym uruchomieniu losową kolejność (identyczne znaczniki czasu).
+- Jedno README zamiast dwóch nieaktualnych, jeden skrypt startowy, nowy skrypt `pnpm typecheck`.
 
-Ręcznie: `pnpm install`, a następnie `pnpm dev` w tym folderze.
+## 0.2.0 — nowy interfejs
 
-## Co się zmieniło
+### Etap 1 — przyjazny interfejs
 
 **Nawigacja**
 - W menu bocznym wyraźny przycisk „Nowy plan” oraz linki „Moje plany”, „Biblioteka utworów” (wcześniej nie było do niej wejścia) i „Jak to działa”.
@@ -36,7 +38,7 @@ Ręcznie: `pnpm install`, a następnie `pnpm dev` w tym folderze.
 - „✓ Zapisano automatycznie” w miejscu napisu „Twój lokalny planer”; poprawna odmiana „1 pozycja / 2 pozycje / 5 pozycji”.
 - Na telefonie tytuł nie łamie się w środku słowa.
 
-## Etap 2 — jeden styl w całej aplikacji
+### Etap 2 — jeden styl w całej aplikacji
 
 - **Strona powitalna:** nowy układ z podglądem przykładowej audycji i trzema kafelkami funkcji; w nagłówku wyróżniony przycisk „Załóż konto”.
 - **Logowanie i rejestracja:** karta w stylu aplikacji z logo, zaokrąglone pola i przyciski, czytelniejsze etykiety przycisków.
@@ -47,9 +49,6 @@ Ręcznie: `pnpm install`, a następnie `pnpm dev` w tym folderze.
 - **Odsłuch:** pływający odtwarzacz zamiast paska przez całą szerokość ekranu.
 - Telefon: wszystkie te ekrany sprawdzone w szerokości 390 px.
 
-Pliki etapu 2: `src/EntryPages.tsx`, `src/AppSettings.tsx`, `src/NewPlan.tsx`, `src/FriendlyApp.tsx`, `src/ux.css`.
+## 0.1.0 — wersja z Codexa
 
-## Pliki
-- Nowe: `src/ux.css` (wszystkie nowe style, ładowane na końcu), `src/HelpDialog.tsx`.
-- Zmienione: `src/FriendlyApp.tsx`, `src/PlaylistHome.tsx`, `src/NewPlan.tsx`, `src/main.tsx`, `src/lib.ts` (+ test w `src/lib.test.ts`), `vite.config.ts` (port 5175), `Uruchom aplikacje.cmd`.
-- Logika układania, harmonogram, import/eksport i zapis danych — bez zmian. Testy: 25/25.
+Planer playlist i audycji radiowych w React + TypeScript: dwa tryby, profile energii, szablony audycji, dobieranie muzyki do czasu, ustawienia konta, podgląd logowania i rejestracji.
