@@ -32,12 +32,15 @@ async function operation<T>(
 // New files stay in memory for this session. Previously saved files remain readable.
 const sessionFiles = new Map<string, File>();
 export const audioStore = {
-  put: async (id: string, file: File) => { sessionFiles.set(id, file); },
-  get: async (id: string) => sessionFiles.get(id) ??
-    await operation<File | undefined>("readonly", s => s.get(id)),
+  put: async (id: string, file: File) => {
+    sessionFiles.set(id, file);
+  },
+  get: async (id: string) =>
+    sessionFiles.get(id) ??
+    (await operation<File | undefined>("readonly", (s) => s.get(id))),
   remove: async (id: string) => {
     sessionFiles.delete(id);
-    await operation("readwrite", s => s.delete(id));
+    await operation("readwrite", (s) => s.delete(id));
   },
 };
 export async function inspectAudio(file: File): Promise<number> {

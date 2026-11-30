@@ -2,42 +2,115 @@ import type { Track } from "./types";
 import { bpmOf } from "./lib";
 
 export const orderProfiles = [
-  { id: "bpm-up", name: "BPM rosnąco", icon: "↗", detail: "Od wolniejszych do szybszych utworów.", metric: "bpm" },
-  { id: "bpm-down", name: "BPM malejąco", icon: "↘", detail: "Od szybszych do wolniejszych utworów.", metric: "bpm" },
-  { id: "climax", name: "Punkt kulminacyjny", icon: "⌃", detail: "Energia rośnie do środka playlisty, a potem opada.", metric: "energy" },
-  { id: "sleep", name: "Pod sen", icon: "☾", detail: "Coraz mniej energii, najspokojniejszy finał.", metric: "energy" },
-  { id: "running", name: "Bieganie", icon: "↟", detail: "Rozgrzewka, energiczny środek i wyciszenie na koniec.", metric: "energy" },
-  { id: "night", name: "Nocny klimat", icon: "✦", detail: "Łagodne zejście energii w drugiej połowie.", metric: "energy" },
-  { id: "morning", name: "Poranek", icon: "☀", detail: "Spokojny start i stopniowy wzrost energii.", metric: "energy" },
+  {
+    id: "bpm-up",
+    name: "BPM rosnąco",
+    icon: "↗",
+    detail: "Od wolniejszych do szybszych utworów.",
+    metric: "bpm",
+  },
+  {
+    id: "bpm-down",
+    name: "BPM malejąco",
+    icon: "↘",
+    detail: "Od szybszych do wolniejszych utworów.",
+    metric: "bpm",
+  },
+  {
+    id: "climax",
+    name: "Punkt kulminacyjny",
+    icon: "⌃",
+    detail: "Energia rośnie do środka playlisty, a potem opada.",
+    metric: "energy",
+  },
+  {
+    id: "sleep",
+    name: "Pod sen",
+    icon: "☾",
+    detail: "Coraz mniej energii, najspokojniejszy finał.",
+    metric: "energy",
+  },
+  {
+    id: "running",
+    name: "Bieganie",
+    icon: "↟",
+    detail: "Rozgrzewka, energiczny środek i wyciszenie na koniec.",
+    metric: "energy",
+  },
+  {
+    id: "night",
+    name: "Nocny klimat",
+    icon: "✦",
+    detail: "Łagodne zejście energii w drugiej połowie.",
+    metric: "energy",
+  },
+  {
+    id: "morning",
+    name: "Poranek",
+    icon: "☀",
+    detail: "Spokojny start i stopniowy wzrost energii.",
+    metric: "energy",
+  },
 ] as const;
-export type OrderProfile = typeof orderProfiles[number]["id"];
+export type OrderProfile = (typeof orderProfiles)[number]["id"];
 export const isMusic = (track: Track) => !track.kind || track.kind === "song";
 export function validMetric(track: Track, metric: "bpm" | "energy") {
   const value = metric === "bpm" ? bpmOf(track) : track.energy;
-  return value != null && Number.isFinite(value) && (metric === "bpm" ? value >= 30 && value <= 300 : value >= 0 && value <= 100) ? value : null;
+  return value != null &&
+    Number.isFinite(value) &&
+    (metric === "bpm"
+      ? value >= 30 && value <= 300
+      : value >= 0 && value <= 100)
+    ? value
+    : null;
 }
 function target(profile: OrderProfile, i: number, length: number) {
   const x = length <= 1 ? 0 : i / (length - 1);
   if (profile === "climax") return 1 - Math.abs(2 * x - 1);
-  if (profile === "running") return x <= .25 ? .3 + x * 2.8 : x <= .75 ? 1 : 1 - (x - .75) * 3.2;
-  if (profile === "night") return x < .4 ? .65 - x * .2 : .57 * (1 - x) / .6;
+  if (profile === "running")
+    return x <= 0.25 ? 0.3 + x * 2.8 : x <= 0.75 ? 1 : 1 - (x - 0.75) * 3.2;
+  if (profile === "night")
+    return x < 0.4 ? 0.65 - x * 0.2 : (0.57 * (1 - x)) / 0.6;
   return profile === "sleep" || profile === "bpm-down" ? 1 - x : x;
 }
 /** Unknown values and spoken/radio segments remain in their exact slots. */
 export function orderPlaylist(tracks: Track[], profile: OrderProfile): Track[] {
-  const metric = orderProfiles.find(p => p.id === profile)!.metric;
-  const slots = tracks.map((track, index) => ({ track, index, value: validMetric(track, metric) }))
-    .filter((item): item is { track: Track; index: number; value: number } => isMusic(item.track) && item.value !== null);
-  const ascending = [...slots].sort((a, b) => a.value - b.value || a.index - b.index);
-  const positions = slots.map((item, index) => ({ index: item.index, target: target(profile, index, slots.length) }))
+  const metric = orderProfiles.find((p) => p.id === profile)!.metric;
+  const slots = tracks
+    .map((track, index) => ({
+      track,
+      index,
+      value: validMetric(track, metric),
+    }))
+    .filter(
+      (item): item is { track: Track; index: number; value: number } =>
+        isMusic(item.track) && item.value !== null,
+    );
+  const ascending = [...slots].sort(
+    (a, b) => a.value - b.value || a.index - b.index,
+  );
+  const positions = slots
+    .map((item, index) => ({
+      index: item.index,
+      target: target(profile, index, slots.length),
+    }))
     .sort((a, b) => a.target - b.target || a.index - b.index);
   const result = [...tracks];
   // Preserve the current order within equal-value groups, making every profile idempotent.
-  for (let first = 0; first < ascending.length;) {
+  for (let first = 0; first < ascending.length; ) {
     let end = first + 1;
-    while (end < ascending.length && ascending[end].value === ascending[first].value) end++;
-    const destinations = positions.slice(first,end).map(p => p.index).sort((a,b) => a-b);
-    destinations.forEach((index,offset) => { result[index] = ascending[first+offset].track; });
+    while (
+      end < ascending.length &&
+      ascending[end].value === ascending[first].value
+    )
+      end++;
+    const destinations = positions
+      .slice(first, end)
+      .map((p) => p.index)
+      .sort((a, b) => a - b);
+    destinations.forEach((index, offset) => {
+      result[index] = ascending[first + offset].track;
+    });
     first = end;
   }
   return result;

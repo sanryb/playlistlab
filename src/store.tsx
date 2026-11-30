@@ -24,7 +24,6 @@ function initial(): AppData {
 function useAppStore() {
   const [data, setData] = useState<AppData>(initial);
   const [notice, setNotice] = useState("");
-  const [current, setCurrent] = useState<string>("demo-1");
   useEffect(() => {
     try {
       localStorage.setItem(KEY, JSON.stringify(data));
@@ -60,8 +59,6 @@ function useAppStore() {
       ...d,
       tracks: d.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
     }));
-  const addTrack = (track: Track) =>
-    setData((d) => ({ ...d, tracks: [...d.tracks, track] }));
   const deleteTrack = async (id: string) => {
     await audioStore.remove(id);
     setData((d) => ({
@@ -73,7 +70,6 @@ function useAppStore() {
         version: p.version + 1,
       })),
     }));
-    if (current === id) setCurrent("");
   };
   const savePlaylist = (playlist: Playlist) =>
     setData((d) => ({
@@ -88,7 +84,13 @@ function useAppStore() {
           : p,
       ),
     }));
-  const createPlaylist = (title: string, description = "", options: Partial<Pick<Playlist, "mode" | "startsAt" | "targetSeconds">> = {}) => {
+  const createPlaylist = (
+    title: string,
+    description = "",
+    options: Partial<
+      Pick<Playlist, "mode" | "startsAt" | "targetSeconds">
+    > = {},
+  ) => {
     const p: Playlist = {
       id: crypto.randomUUID(),
       title: title.trim(),
@@ -103,15 +105,24 @@ function useAppStore() {
     return p.id;
   };
   const addTracksToPlaylist = (tracks: Track[], playlistId?: string) =>
-    setData(d => ({
+    setData((d) => ({
       tracks: [...d.tracks, ...tracks],
-      playlists: d.playlists.map(p => p.id === playlistId ? {
-        ...p, trackIds: [...p.trackIds, ...tracks.map(t => t.id)],
-        version: p.version + 1, updated: new Date().toISOString(),
-      } : p),
+      playlists: d.playlists.map((p) =>
+        p.id === playlistId
+          ? {
+              ...p,
+              trackIds: [...p.trackIds, ...tracks.map((t) => t.id)],
+              version: p.version + 1,
+              updated: new Date().toISOString(),
+            }
+          : p,
+      ),
     }));
   const importPlan = (playlist: Playlist, tracks: Track[]) =>
-    setData(d => ({ tracks: [...d.tracks, ...tracks], playlists: [playlist, ...d.playlists] }));
+    setData((d) => ({
+      tracks: [...d.tracks, ...tracks],
+      playlists: [playlist, ...d.playlists],
+    }));
   const deletePlaylist = (id: string) =>
     setData((d) => ({
       ...d,
@@ -125,10 +136,7 @@ function useAppStore() {
     ...data,
     notice,
     notify: setNotice,
-    current,
-    setCurrent,
     updateTrack,
-    addTrack,
     addTracksToPlaylist,
     importPlan,
     deleteTrack,

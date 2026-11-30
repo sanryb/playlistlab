@@ -1,0 +1,15 @@
+/*
+ * Wszystkie style aplikacji — jedno miejsce importu.
+ * Kolejność ma znaczenie: późniejsze pliki nadpisują wcześniejsze.
+ */
+@import "./base.css"; /* zmienne, reset, formularze, przyciski, okna */
+@import "./energy.css"; /* panel energii i układania playlisty */
+@import "./plan-modes.css"; /* tryby: playlista / audycja, nowy plan, harmonogram */
+@import "./settings.css"; /* ustawienia konta i menu konta */
+@import "./layout.css"; /* układ aplikacji, listy pozycji, okna */
+@import "./layout-tweaks.css";
+@import "./shell.css"; /* menu boczne i obszar roboczy */
+@import "./entry.css"; /* strona powitalna, logowanie, rejestracja */
+@import "./plan-view.css"; /* widok planu w stylu odtwarzacza muzyki */
+@import "./home.css"; /* strona „Moje plany” */
+@import "./ux.css"; /* warstwa ujednolicająca wygląd całej aplikacji */

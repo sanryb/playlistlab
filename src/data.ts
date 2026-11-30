@@ -63,7 +63,7 @@ export function demoData(): AppData {
         description: "Wieczorny flow i elektroniczne brzmienia.",
         trackIds: tracks.map((t) => t.id),
         version: 1,
-        updated: new Date().toISOString(),
+        updated: new Date(Date.now() - 1 * 3_600_000).toISOString(),
         profile: { ...defaultProfile },
       },
       {
@@ -72,7 +72,7 @@ export function demoData(): AppData {
         description: "Spokojnie na dobry początek.",
         trackIds: tracks.slice(0, 3).map((t) => t.id),
         version: 1,
-        updated: new Date().toISOString(),
+        updated: new Date(Date.now() - 2 * 3_600_000).toISOString(),
         profile: { ...defaultProfile, kind: "rising" },
       },
       {
@@ -81,7 +81,7 @@ export function demoData(): AppData {
         description: "Rytm weekendu.",
         trackIds: tracks.slice(0, 4).map((t) => t.id),
         version: 1,
-        updated: new Date().toISOString(),
+        updated: new Date(Date.now() - 3 * 3_600_000).toISOString(),
         profile: { ...defaultProfile, kind: "steady" },
       },
     ],

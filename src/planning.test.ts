@@ -1,65 +1,113 @@
 import { describe, expect, it, vi } from "vitest";
 import { demoData } from "./data";
-import { planCsv, planJson, readCsv, readPlanJson, schedule, secondsFromText, timeOfDay } from "./planning";
+import {
+  planCsv,
+  planJson,
+  readCsv,
+  readPlanJson,
+  schedule,
+  secondsFromText,
+  timeOfDay,
+} from "./planning";
 import { audioStore } from "./services/storage";
 
 describe("Planer playlist i audycji", () => {
   it("zachowuje BPM, ręczną korektę i energię przy eksporcie oraz odrzuca błędne wartości", () => {
-    const d = demoData(), tracks = [{...d.tracks[0],manualBpm:130,energy:0}];
-    const plan = {...d.playlists[0],trackIds:[tracks[0].id]};
-    const json = JSON.parse(planJson(plan,tracks));
-    expect(readPlanJson(json).tracks[0]).toMatchObject({bpm:122,manualBpm:130,energy:0});
-    expect(readCsv(planCsv(plan,tracks))[0]).toMatchObject({bpm:130,energy:0});
+    const d = demoData(),
+      tracks = [{ ...d.tracks[0], manualBpm: 130, energy: 0 }];
+    const plan = { ...d.playlists[0], trackIds: [tracks[0].id] };
+    const json = JSON.parse(planJson(plan, tracks));
+    expect(readPlanJson(json).tracks[0]).toMatchObject({
+      bpm: 122,
+      manualBpm: 130,
+      energy: 0,
+    });
+    expect(readCsv(planCsv(plan, tracks))[0]).toMatchObject({
+      bpm: 130,
+      energy: 0,
+    });
     json.tracks[0].energy = 101;
     expect(() => readPlanJson(json)).toThrow();
-    expect(() => readCsv('Tytuł;Czas;BPM;Energia\nTest;3:00;120;101')).toThrow();
+    expect(() =>
+      readCsv("Tytuł;Czas;BPM;Energia\nTest;3:00;120;101"),
+    ).toThrow();
   });
   it("odróżnia minuty i sekundy oraz odrzuca niepoprawny czas", () => {
     expect(secondsFromText("3:45")).toBe(225);
     expect(secondsFromText("60:00")).toBe(3600);
-    for (const value of ["3:75", "0:00", "-2:30", "3.5", "3:5"]) expect(secondsFromText(value)).toBeNull();
+    for (const value of ["3:75", "0:00", "-2:30", "3.5", "3:5"])
+      expect(secondsFromText(value)).toBeNull();
   });
   it("przelicza godziny po zmianie kolejności, także przez północ", () => {
     const tracks = demoData().tracks.slice(0, 2);
-    expect(schedule(tracks, "18:00").map(p => p.start)).toEqual(["18:00:00", "18:04:32"]);
-    expect(schedule([...tracks].reverse(), "18:00").map(p => p.start)).toEqual(["18:00:00", "18:05:18"]);
+    expect(schedule(tracks, "18:00").map((p) => p.start)).toEqual([
+      "18:00:00",
+      "18:04:32",
+    ]);
+    expect(
+      schedule([...tracks].reverse(), "18:00").map((p) => p.start),
+    ).toEqual(["18:00:00", "18:05:18"]);
     expect(timeOfDay("23:59", 90)).toBe("00:00:30 (+1 dzień)");
   });
   it("wczytuje CSV z polskimi nagłówkami i cytowaną treścią", () => {
-    const tracks = readCsv('Tytuł;Wykonawca;Czas\r\n"Poranek; w radiu";Anna;3:45\r\n"Wejście ""na żywo""";Jan;1:00');
-    expect(tracks.map(t => t.duration)).toEqual([225, 60]);
+    const tracks = readCsv(
+      'Tytuł;Wykonawca;Czas\r\n"Poranek; w radiu";Anna;3:45\r\n"Wejście ""na żywo""";Jan;1:00',
+    );
+    expect(tracks.map((t) => t.duration)).toEqual([225, 60]);
     expect(tracks[0].title).toBe("Poranek; w radiu");
     expect(tracks[1].title).toBe('Wejście "na żywo"');
     expect(() => readCsv("Tytuł;Czas\nUtwór;3:90")).toThrow();
   });
   it("zapisuje i odczytuje typy pozycji i czas radiowy w CSV", () => {
-    const d = demoData(); const p = { ...d.playlists[0], mode: "radio" as const, startsAt: "18:00" };
-    const tracks = d.tracks.slice(0, 2).map(t => ({ ...t, kind: "jingle" as const, note: "Start; reklamy" }));
-    const text = planCsv(p, tracks); const restored = readCsv(text);
-    expect(restored.map(t => t.duration)).toEqual(tracks.map(t => t.duration));
+    const d = demoData();
+    const p = { ...d.playlists[0], mode: "radio" as const, startsAt: "18:00" };
+    const tracks = d.tracks
+      .slice(0, 2)
+      .map((t) => ({ ...t, kind: "jingle" as const, note: "Start; reklamy" }));
+    const text = planCsv(p, tracks);
+    const restored = readCsv(text);
+    expect(restored.map((t) => t.duration)).toEqual(
+      tracks.map((t) => t.duration),
+    );
     expect(restored[0].kind).toBe("jingle");
     expect(restored[0].note).toBe("Start; reklamy");
     expect(text).toContain("18:04:32");
   });
   it("odtwarza JSON z nowymi identyfikatorami bez utraty kolejności", () => {
-    const d = demoData(), tracks = d.tracks.slice(0, 2);
-    const p = { ...d.playlists[0], trackIds: tracks.map(t => t.id).reverse(), mode: "radio" as const, startsAt: "20:00", targetSeconds: 1800 };
+    const d = demoData(),
+      tracks = d.tracks.slice(0, 2);
+    const p = {
+      ...d.playlists[0],
+      trackIds: tracks.map((t) => t.id).reverse(),
+      mode: "radio" as const,
+      startsAt: "20:00",
+      targetSeconds: 1800,
+    };
     const next = readPlanJson(JSON.parse(planJson(p, tracks)));
     expect(next.playlist.id).not.toBe(p.id);
     expect(next.playlist.mode).toBe("radio");
     expect(next.playlist.startsAt).toBe("20:00");
-    expect(next.playlist.trackIds.map(id => next.tracks.find(t => t.id === id)?.title)).toEqual([tracks[1].title, tracks[0].title]);
-    const invalid = JSON.parse(planJson(p, tracks)); invalid.tracks[0].kind = "unknown";
+    expect(
+      next.playlist.trackIds.map(
+        (id) => next.tracks.find((t) => t.id === id)?.title,
+      ),
+    ).toEqual([tracks[1].title, tracks[0].title]);
+    const invalid = JSON.parse(planJson(p, tracks));
+    invalid.tracks[0].kind = "unknown";
     expect(() => readPlanJson(invalid)).toThrow();
   });
   it("nie zapisuje nowych nagrań w IndexedDB", async () => {
-    const open = vi.fn(() => { throw new Error("Nie wolno zapisywać pliku w bazie."); });
+    const open = vi.fn(() => {
+      throw new Error("Nie wolno zapisywać pliku w bazie.");
+    });
     vi.stubGlobal("indexedDB", { open });
     try {
       const file = new File(["sample"], "sample.wav");
       await audioStore.put("session-test", file);
       expect(await audioStore.get("session-test")).toBe(file);
       expect(open).not.toHaveBeenCalled();
-    } finally { vi.unstubAllGlobals(); }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
