@@ -1,0 +1,310 @@
+/* ux.css — warstwa poprawek użyteczności (ładowana na końcu, nadpisuje wcześniejsze style). */
+
+:root { --ux-accent: #7658f5; --ux-accent-soft: #c2b4ff; --ux-text: #ecebf3; --ux-muted: #9a9db0; --ux-line: #ffffff12; --ux-card: #1a1b23; --ux-radio: #7fd6bd; }
+
+/* Fokus: wyraźna obwódka dla klawiatury, bez obwódki na kontenerze treści. */
+.friendly :focus-visible { outline: 2px solid var(--ux-accent-soft); outline-offset: 2px; }
+#main:focus { outline: none; }
+.fl-skip { position: fixed !important; left: 8px; top: -100px; border-radius: 8px; color: #fff; }
+.fl-skip:focus { top: 8px; }
+
+/* ---------- Menu boczne ---------- */
+.min-sidebar { gap: 14px; }
+.min-sidebar .fl-brand { margin-bottom: 8px; }
+.ux-new-plan { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--ux-accent); color: #fff; border-radius: 10px; padding: 11px 14px; font-size: 13px; font-weight: 600; text-decoration: none; transition: filter .15s; }
+.ux-new-plan:hover { filter: brightness(1.12); }
+.ux-new-plan > span { font-size: 18px; line-height: 1; }
+.min-sidebar .ux-mainnav { gap: 2px; overflow: visible; }
+.min-sidebar .ux-mainnav a, .min-sidebar .ux-mainnav button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #b9bccb; background: none; text-align: left; width: 100%; }
+.min-sidebar .ux-mainnav a:hover, .min-sidebar .ux-mainnav button:hover { background: #ffffff08; color: #fff; }
+.min-sidebar .ux-mainnav a.active { background: #2a243b; color: #efe9ff; }
+.ux-nav-icon { width: 20px; text-align: center; font-size: 15px; opacity: .9; }
+.min-sidebar .music-library-label { display: block; padding: 14px 12px 2px; font-size: 10px; }
+.min-sidebar .ux-recent { flex: 1; min-height: 0; overflow-y: auto; }
+.min-sidebar .ux-recent small { display: block; font-size: 10px; color: #7f8396; margin-top: 2px; }
+.sidebar-account { margin-top: auto; }
+.sidebar-account .sidebar-account-profile { text-decoration: none; color: inherit; padding: 8px; margin: 0 -8px; border-radius: 10px; }
+.sidebar-account .sidebar-account-profile:hover { background: #ffffff08; }
+.sidebar-account .sidebar-account-profile > div { flex: 1; }
+.sidebar-account .account-avatar { width: 36px; height: 36px; font-size: 14px; overflow: hidden; }
+.sidebar-account .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ux-gear { color: #8f93a6; font-size: 15px; }
+.sidebar-account > button { color: #9a9db0; font-size: 12px; }
+
+/* Pasek górny i dolny — tylko na telefonie. */
+.ux-topbar, .ux-tabbar { display: none; }
+
+/* ---------- Widok planu ---------- */
+.ux-saved { font-size: 11px; color: #8fd8bf; opacity: .85; }
+.music-toolbar-actions { gap: 10px; flex-wrap: wrap; }
+.music-toolbar .button.ux-primary { background: var(--ux-accent); border-color: var(--ux-accent); color: #fff; font-weight: 600; padding: 10px 22px; font-size: 13px; }
+.music-toolbar .button.ux-primary:hover { filter: brightness(1.12); background: var(--ux-accent); border-color: var(--ux-accent); }
+.ux-tool { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #ffffff26; border-radius: 30px; background: transparent; color: #e3e3ec; padding: 9px 16px; font-size: 12px; min-height: 40px; }
+.ux-tool:hover:not(:disabled) { background: #ffffff0c; border-color: #ffffff60; }
+.ux-tool:disabled { opacity: .4; cursor: not-allowed; }
+.ux-tool > span { font-size: 14px; }
+.music-toolbar .min-more > summary { padding: 8px 10px; border-radius: 50%; }
+.ux-list-hint { margin: 18px 12px 6px; font-size: 11px; color: #7f8396; }
+.music-workspace .fl-items > li { cursor: grab; }
+.music-workspace .fl-items > li:active { cursor: grabbing; }
+.music-workspace .fl-item-name { cursor: pointer; }
+.music-workspace .fl-item-name:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Pusty plan. */
+.ux-empty-plan { padding: 36px 8px 24px; }
+.ux-empty-plan h2 { font-size: 22px; margin: 0 0 8px; color: var(--ux-text); }
+.ux-empty-plan > p { color: var(--ux-muted); font-size: 14px; margin: 0 0 22px; }
+.ux-empty-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ux-empty-options button { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; background: var(--ux-card); border: 1px solid var(--ux-line); border-radius: 14px; padding: 20px; color: var(--ux-text); transition: border-color .15s, transform .15s; }
+.ux-empty-options button:hover { border-color: var(--ux-accent-soft); transform: translateY(-2px); }
+.ux-empty-options button:first-child { border-color: #7658f580; background: #7658f514; }
+.ux-empty-options span { font-size: 22px; color: var(--ux-accent-soft); margin-bottom: 6px; }
+.ux-empty-options strong { font-size: 14px; }
+.ux-empty-options small { font-size: 12px; color: var(--ux-muted); }
+
+/* Zakładki w oknie „Dodaj”. */
+.ux-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: #ffffff08; padding: 4px; border-radius: 12px; margin: 4px 0 22px; }
+.ux-tabs button { display: flex; align-items: center; justify-content: center; gap: 7px; background: none; color: #a9acbd; border-radius: 9px; padding: 10px 6px; font-size: 12px; font-weight: 550; }
+.ux-tabs button:hover { color: #fff; }
+.ux-tabs button[aria-selected="true"] { background: #2e2845; color: #fff; box-shadow: 0 1px 0 #ffffff10 inset; }
+.ux-muted { color: var(--ux-muted); font-size: 13px; }
+
+/* Usuwanie planu. */
+.ux-danger { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--ux-line); }
+.ux-danger p { font-size: 13px; color: #f1c4c4; margin: 0 0 14px; }
+.ux-link-danger { background: none; border: 0; color: #f08f8f; font-size: 12px; padding: 4px 0; }
+.ux-link-danger:hover { text-decoration: underline; }
+.button.ux-danger-btn { background: #c2414a; color: #fff; border: 0; }
+.button.ux-danger-btn:hover { background: #d44c56; }
+
+/* ---------- Strona główna ---------- */
+.ux-tip { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; background: var(--ux-card); border: 1px solid var(--ux-line); border-radius: 14px; padding: 16px 20px; margin: 0 0 26px; }
+.ux-tip ol { display: flex; gap: 28px; flex: 1; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.ux-tip li { display: flex; align-items: center; gap: 12px; }
+.ux-tip b { width: 28px; height: 28px; border-radius: 50%; background: #7658f530; color: var(--ux-accent-soft); display: grid; place-items: center; font-size: 13px; flex: none; }
+.ux-tip span { display: flex; flex-direction: column; font-size: 11px; color: var(--ux-muted); }
+.ux-tip strong { font-size: 13px; color: var(--ux-text); font-weight: 600; }
+.ux-tip .fl-text { margin-left: auto; font-size: 12px; }
+.ux-count { display: inline-block; min-width: 18px; padding: 1px 6px; margin-left: 4px; border-radius: 10px; background: #ffffff14; font-size: 10px; }
+.home-mode-filters button[aria-pressed="true"] .ux-count { background: #00000022; }
+.playlist-home .playlist-open-icon { display: grid; width: auto; height: auto; padding: 6px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; opacity: 0; }
+.playlist-home-card:hover .playlist-open-icon, .playlist-home-card:focus-visible .playlist-open-icon { opacity: 1; transform: none; }
+.ux-home-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 30px 0; }
+.ux-home-empty > span { font-size: 28px; color: var(--ux-accent-soft); }
+.ux-home-empty p { margin: 0; color: var(--ux-muted); }
+.ux-home-empty .fl-text { margin-left: 0; }
+
+/* ---------- Nowy plan ---------- */
+.new-plan-page .ux-step { display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 600; margin: 34px 0 16px; color: var(--ux-text); }
+.new-plan-page .new-plan-form .ux-step { margin-top: 0; }
+.ux-step b { width: 28px; height: 28px; border-radius: 50%; background: var(--ux-accent); color: #fff; display: grid; place-items: center; font-size: 13px; flex: none; }
+.ux-step-hint { margin-top: 18px; }
+.ux-templates { border: 0; padding: 0; margin: 0; }
+.ux-templates legend { font-size: 13px; font-weight: 550; margin-bottom: 10px; padding: 0; }
+.ux-templates legend span { color: var(--ux-muted); font-weight: 400; }
+.ux-template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ux-template { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--ux-line); border-radius: 12px; background: var(--ux-card); cursor: pointer; font-weight: 400 !important; }
+.ux-template:hover { border-color: #ffffff30; }
+.ux-template.is-selected { border-color: var(--ux-radio); background: #7fd6bd12; }
+.ux-template input { position: absolute; opacity: 0; pointer-events: none; }
+.ux-template:has(input:focus-visible) { outline: 2px solid var(--ux-accent-soft); outline-offset: 2px; }
+.ux-template strong { font-size: 13px; color: var(--ux-text); }
+.ux-template small { font-size: 11px; color: var(--ux-muted); line-height: 1.4; }
+.ux-template em { font-style: normal; font-size: 10px; color: var(--ux-radio); margin-top: 4px; }
+.ux-template-preview { margin-top: 12px; font-size: 12px; }
+.ux-template-preview summary { cursor: pointer; color: var(--ux-accent-soft); }
+.ux-template-preview ul { list-style: none; padding: 0; margin: 12px 0 8px; border: 1px solid var(--ux-line); border-radius: 10px; }
+.ux-template-preview li { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid var(--ux-line); }
+.ux-template-preview li:last-child { border-bottom: 0; }
+.ux-template-preview li small { display: block; color: var(--ux-muted); font-size: 10px; }
+.ux-template-preview > small { color: var(--ux-muted); }
+.ux-form-actions { display: flex; align-items: center; gap: 20px; }
+.ux-form-actions .fl-text { margin-left: 0; }
+
+/* ---------- Tablet ---------- */
+@media (max-width: 1000px) {
+  .ux-empty-options { grid-template-columns: 1fr; }
+}
+
+/* ---------- Telefon ---------- */
+@media (max-width: 700px) {
+  .friendly.minimal:not(.entry-layout) { padding-bottom: 76px; }
+  .friendly.minimal .min-sidebar { display: none; }
+  .ux-topbar { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 30; padding: 12px 18px; background: #111218ee; backdrop-filter: blur(10px); border-bottom: 1px solid var(--ux-line); }
+  .ux-topbar .fl-brand { margin-right: auto; font-size: 16px; }
+  .ux-topbar .account-avatar { width: 34px; height: 34px; font-size: 14px; overflow: hidden; }
+  .ux-topbar .account-avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .ux-topbar-help { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ffffff26; background: none; color: #ddd; font-size: 14px; }
+  .ux-tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #15161dfa; backdrop-filter: blur(10px); border-top: 1px solid var(--ux-line); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .ux-tabbar a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; font-size: 10px; color: #9a9db0; text-decoration: none; border-radius: 10px; }
+  .ux-tabbar a > span { font-size: 18px; line-height: 1.1; }
+  .ux-tabbar a.active { color: #fff; }
+  .ux-tabbar a.active > span { color: var(--ux-accent-soft); }
+  .ux-tabbar .ux-tab-new > span { width: 30px; height: 24px; border-radius: 12px; background: var(--ux-accent); color: #fff !important; display: grid; place-items: center; font-size: 17px; }
+  .ux-saved { display: none; }
+  .music-hero h1 { font-size: 28px; letter-spacing: -.5px; overflow-wrap: break-word; hyphens: auto; }
+  .music-toolbar-actions { width: 100%; }
+  .music-toolbar .button.ux-primary { flex: 1; }
+  .ux-tool { padding: 9px 12px; }
+  .ux-tip { padding: 14px; }
+  .ux-tip ol { flex-direction: column; gap: 12px; }
+  .ux-tip .fl-text { margin-left: 0; }
+  .ux-template-grid { grid-template-columns: 1fr; }
+  .ux-tabs button { font-size: 11px; padding: 9px 4px; }
+  .fl-toast { bottom: 84px !important; }
+  .fl-preview { bottom: 76px !important; }
+}
+
+/* Poprawki po przeglądzie zrzutów. */
+.sidebar-account > a.sidebar-account-profile { display: flex; align-items: center; gap: 10px; padding: 8px; }
+.sidebar-account > a.sidebar-account-profile small { font-size: 10px; color: #8f93a6; margin-top: 2px; }
+.music-toolbar .button.ux-primary { display: inline-flex; align-items: center; gap: 6px; }
+.music-toolbar .button.ux-primary > span { font-size: 17px; line-height: 1; }
+@media (max-width: 700px) {
+  .music-meta > span:first-of-type { display: inline; }
+  .music-hero { flex-direction: column; align-items: flex-start; }
+  .music-cover-button { width: 88px; height: 88px; }
+  .music-hero h1 { font-size: 30px; overflow-wrap: normal; word-break: normal; hyphens: none; margin: 6px 0 8px; }
+  .music-type { font-size: 10px; }
+}
+
+/* =====================================================================
+   Etap 2 — jeden styl dla całego frontu
+   ===================================================================== */
+
+.ux-eyebrow { display: block; font-size: 11px; font-weight: 700; letter-spacing: 2.4px; color: #d6c9ff; text-transform: uppercase; margin-bottom: 14px; }
+
+/* Wspólny panel stron (jak „Moje plany”): Ustawienia, Nowy plan, Biblioteka, strony pomocnicze. */
+.minimal .app-settings-page, .minimal .new-plan-page, .minimal .fl-main.ux-library, .minimal .fl-main.ux-panel {
+  margin: 10px 10px 10px 0; max-width: none; min-height: calc(100dvh - 20px); border-radius: 12px;
+  background: radial-gradient(ellipse at 35% 0, #312443 0, transparent 52%), #141318;
+  padding: 52px max(44px, calc((100% - 860px) / 2)) 80px;
+}
+.minimal .fl-main.ux-library { padding-left: max(44px, calc((100% - 1040px) / 2)); padding-right: max(44px, calc((100% - 1040px) / 2)); }
+.minimal .app-settings-page > header { margin: 0 0 28px; }
+.minimal .app-settings-page h1, .minimal .new-plan-page h1, .ux-page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -1.4px; line-height: 1.1; margin: 0 0 12px; color: #fff; }
+.minimal .new-plan-page > p, .minimal .app-settings-page > header > p, .ux-page-head p { font-size: 14px; color: var(--ux-muted); margin: 0; line-height: 1.6; }
+
+/* Biblioteka. */
+.ux-page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 30px; }
+.ux-page-head p { max-width: 560px; }
+.ux-page-head .button.ux-primary { display: inline-flex; align-items: center; gap: 6px; background: var(--ux-accent); color: #fff; border-radius: 30px; padding: 10px 22px; flex: none; font-weight: 600; }
+.ux-library .fl-library-tools { display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
+.ux-library .fl-library-tools input { flex: 1; max-width: 420px; border-radius: 30px; padding-left: 18px; }
+.ux-library .fl-items > li { display: grid; grid-template-columns: 28px 42px minmax(0, 1fr) 70px 40px; align-items: center; gap: 14px; padding: 10px 12px; min-height: 62px; border: 0; border-radius: 8px; }
+.ux-library .fl-items > li:hover { background: #ffffff07; }
+.ux-library .music-art.is-small { width: 42px; height: 42px; }
+.ux-library .fl-item-name { min-width: 0; text-align: left; background: none; }
+.ux-library .fl-duration { text-align: right; }
+.ux-library .fl-empty { padding: 50px 0; }
+
+/* Jednolite zakładki i filtry (segmentowy przełącznik). */
+.settings-tabs, .home-mode-filters { display: inline-flex !important; gap: 4px !important; background: #ffffff08; padding: 4px; border-radius: 12px; border: 0; }
+.settings-tabs button, .home-mode-filters button { border: 0 !important; background: transparent !important; color: #a9acbd !important; border-radius: 9px !important; padding: 9px 18px !important; font-size: 12px !important; font-weight: 550; }
+.settings-tabs button:hover, .home-mode-filters button:hover { color: #fff !important; }
+.settings-tabs button[aria-pressed="true"], .home-mode-filters button[aria-pressed="true"] { background: #2e2845 !important; color: #fff !important; }
+.home-mode-filters button[aria-pressed="true"] .ux-count { background: #7658f566; }
+.energy-profiles button[aria-pressed="true"] { background: #2e2845 !important; border-color: var(--ux-accent-soft) !important; color: #fff !important; }
+
+/* Karty, okna, pola — wspólne tło, obramowanie i zaokrąglenia. */
+.settings-card, .energy-panel, .radio-overview { background: var(--ux-card) !important; border: 1px solid var(--ux-line) !important; border-radius: 14px !important; }
+.minimal .dialog { background: #1a1b23; border: 1px solid #ffffff14; border-radius: 18px; box-shadow: 0 30px 80px #0009; }
+.minimal .dialog h2#dialog-title { font-size: 20px; font-weight: 700; }
+.friendly input:not([type=checkbox]):not([type=radio]):not([type=range]), .friendly select, .friendly textarea { border-radius: 10px; }
+.friendly input:focus, .friendly select:focus, .friendly textarea:focus { border-color: var(--ux-accent-soft) !important; }
+.minimal .button:not(.secondary):not(.ux-danger-btn) { background: var(--ux-accent); }
+.minimal .button.secondary { background: #ffffff0d; border: 1px solid #ffffff14; color: #e3e3ec; }
+.fl-export section, .fl-import-options section { background: #ffffff05 !important; border: 1px solid var(--ux-line) !important; border-radius: 12px !important; }
+.min-more > div, .fl-row-options > div { background: #1f2029 !important; border: 1px solid #ffffff18 !important; border-radius: 12px !important; box-shadow: 0 16px 40px #0008 !important; }
+
+/* Odsłuch — pływający odtwarzacz zamiast paska przez całą szerokość. */
+.fl-preview { position: fixed !important; left: calc(218px + 24px); right: 24px; bottom: 18px; max-width: 760px; margin: 0 auto; border: 1px solid #ffffff18 !important; border-radius: 16px; padding: 12px 16px 12px 20px !important; background: #24223a !important; box-shadow: 0 18px 50px #000a; z-index: 45 !important; }
+.fl-preview strong::before { content: "♪"; color: var(--ux-accent-soft); margin-right: 10px; }
+.fl-preview .button { border-radius: 30px; }
+.fl-toast { border-radius: 14px !important; background: #2a2540 !important; border: 1px solid #ffffff18 !important; box-shadow: 0 18px 50px #000a; }
+
+/* ---------- Strona powitalna ---------- */
+.friendly.minimal.entry-layout { background: radial-gradient(ellipse at 20% 0, #3a2a5a 0, transparent 50%), radial-gradient(ellipse at 90% 40%, #1f3b3a55 0, transparent 45%), #111218; }
+.entry-header nav a.ux-entry-cta { background: var(--ux-accent); border-color: var(--ux-accent) !important; color: #fff !important; padding: 9px 18px; border-radius: 30px; }
+.entry-header nav a.ux-entry-cta:hover { filter: brightness(1.12); }
+.ux-welcome { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 40px 32px 80px; }
+.ux-welcome-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 56px; align-items: center; min-height: 480px; }
+.ux-welcome-text h1 { font-size: clamp(44px, 5.6vw, 72px); font-weight: 800; line-height: 1.04; letter-spacing: -2.4px; margin: 0 0 22px; color: #fff; }
+.ux-welcome-text > p { font-size: 17px; line-height: 1.7; color: #b2b4c6; max-width: 500px; margin: 0 0 30px; }
+.ux-welcome-actions { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+.ux-welcome-actions .button { display: inline-flex; align-items: center; gap: 14px; padding: 14px 26px; min-height: 52px; font-size: 14px; border-radius: 30px; font-weight: 600; }
+.ux-ghost-btn { display: inline-flex; align-items: center; min-height: 52px; padding: 0 24px; border-radius: 30px; border: 1px solid #ffffff30; color: #eee; font-size: 14px; text-decoration: none; }
+.ux-ghost-btn:hover { background: #ffffff0c; border-color: #fff; }
+.ux-welcome-text > small { font-size: 12px; color: #7f8396; }
+.ux-welcome .logout-message { margin-top: 18px; display: inline-block; }
+
+.ux-preview { background: linear-gradient(180deg, #33274d 0, #1d1a2a 55%, #17161f 100%); border: 1px solid #ffffff14; border-radius: 20px; padding: 24px; box-shadow: 0 40px 90px #0009, 0 0 0 1px #ffffff05 inset; transform: rotate(1.2deg); }
+.ux-preview-head { display: flex; gap: 18px; align-items: center; margin-bottom: 20px; }
+.ux-preview-head .music-art { width: 96px; height: 96px; flex: none; border-radius: 6px; }
+.ux-preview-head span { display: block; font-size: 9px; letter-spacing: 2px; font-weight: 700; color: #d6c9ff; }
+.ux-preview-head strong { display: block; font-size: 30px; font-weight: 800; letter-spacing: -1px; color: #fff; margin: 4px 0; }
+.ux-preview-head small { font-size: 11px; color: #a9acbd; }
+.ux-preview-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #ffffff10; gap: 2px; margin-bottom: 16px; }
+.ux-preview-bar i { display: block; height: 100%; }
+.ux-preview-bar .k-jingle { background: #e9b96e; } .ux-preview-bar .k-talk { background: var(--ux-radio); } .ux-preview-bar .k-song { background: #9b85ff; } .ux-preview-bar .k-song2 { background: #7658f5; }
+.ux-preview ol { list-style: none; margin: 0; padding: 0; }
+.ux-preview li { display: grid; grid-template-columns: 18px 36px 1fr auto; gap: 12px; align-items: center; padding: 8px 6px; border-radius: 8px; }
+.ux-preview li:nth-child(3) { background: #ffffff08; }
+.ux-preview li b { font-size: 11px; color: #8f93a6; font-weight: 500; text-align: center; }
+.ux-preview-icon { width: 36px; height: 36px; border-radius: 6px; display: grid; place-items: center; background: var(--ux-radio); color: #0e2a24; font-size: 16px; }
+.ux-preview-icon.is-jingle { background: #e9b96e; color: #3b2a10; }
+.ux-preview-icon.is-song { background: linear-gradient(135deg, #9b85ff, #5b3fd6); color: #fff; }
+.ux-preview-title { font-size: 13px; color: #fff; min-width: 0; }
+.ux-preview-title small { display: block; font-size: 10px; color: #8f93a6; margin-top: 2px; }
+.ux-preview li em { font-style: normal; font-size: 12px; color: #b2b6c7; }
+
+.ux-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 64px; }
+.ux-features article { background: #ffffff06; border: 1px solid var(--ux-line); border-radius: 16px; padding: 24px; }
+.ux-features article > span { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #7658f526; color: var(--ux-accent-soft); font-size: 20px; margin-bottom: 16px; }
+.ux-features article > span.is-radio { background: #7fd6bd22; color: var(--ux-radio); }
+.ux-features h2 { font-size: 16px; margin: 0 0 8px; color: #fff; }
+.ux-features p { font-size: 13px; line-height: 1.6; color: var(--ux-muted); margin: 0; }
+
+/* ---------- Logowanie / rejestracja ---------- */
+.entry-auth { padding-top: 30px; }
+.entry-card { position: relative; background: linear-gradient(180deg, #2a2240 0, #1a1b23 180px) !important; border: 1px solid #ffffff14 !important; border-radius: 20px !important; box-shadow: 0 30px 80px #0008; padding: 34px !important; }
+.ux-auth-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--ux-accent); color: #fff; font-size: 30px; margin-bottom: 20px; }
+.minimal .entry-card h1 { font-size: 28px; font-weight: 800; color: #fff; }
+.entry-form .button { border-radius: 30px !important; font-weight: 600; min-height: 48px !important; }
+.entry-preview-note { border-radius: 8px; }
+
+/* ---------- Responsywność etapu 2 ---------- */
+@media (max-width: 1000px) {
+  .minimal .app-settings-page, .minimal .new-plan-page, .minimal .fl-main.ux-library, .minimal .fl-main.ux-panel { padding: 40px 28px 70px; }
+  .fl-preview { left: calc(190px + 16px); }
+  .ux-welcome-hero { grid-template-columns: 1fr; gap: 40px; min-height: 0; }
+  .ux-preview { transform: none; max-width: 520px; }
+}
+@media (max-width: 700px) {
+  .minimal .app-settings-page, .minimal .new-plan-page, .minimal .fl-main.ux-library, .minimal .fl-main.ux-panel { margin: 0 8px 8px; padding: 30px 16px 60px; min-height: calc(100dvh - 140px); }
+  .minimal .app-settings-page h1, .minimal .new-plan-page h1, .ux-page-head h1 { font-size: 32px; }
+  .ux-page-head { flex-direction: column; align-items: flex-start; }
+  .ux-library .fl-library-tools { flex-wrap: wrap; }
+  .ux-library .fl-library-tools input { max-width: none; width: 100%; }
+  .ux-library .fl-items > li { grid-template-columns: 36px minmax(0, 1fr) 46px 30px; gap: 10px; padding: 9px 4px; }
+  .ux-library .music-row-number { display: none; }
+  .settings-tabs, .home-mode-filters { display: flex !important; width: 100%; }
+  .settings-tabs button, .home-mode-filters button { flex: 1; padding: 9px 6px !important; }
+  .fl-preview { left: 10px; right: 10px; bottom: 84px !important; }
+  .ux-welcome { padding: 20px 20px 60px; }
+  .ux-welcome-text h1 { font-size: 42px; letter-spacing: -1.4px; }
+  .ux-welcome-text > p { font-size: 15px; }
+  .ux-welcome-actions .button, .ux-ghost-btn { width: 100%; justify-content: center; }
+  .ux-preview { padding: 18px; }
+  .ux-preview-head .music-art { width: 72px; height: 72px; }
+  .ux-preview-head strong { font-size: 22px; }
+  .ux-features { grid-template-columns: 1fr; margin-top: 40px; }
+  .entry-header nav { gap: 14px; }
+  .entry-header nav a.ux-entry-cta { padding: 8px 14px; }
+  .entry-card { padding: 26px !important; }
+}
+.ux-preview-cover { display: grid; place-items: center; width: 96px; height: 96px; flex: none; border-radius: 8px; background: radial-gradient(circle at 30% 20%, #b9a6ff, #6a4be0 55%, #3a2386); color: #fff; font-size: 52px; box-shadow: 0 10px 30px #0006; }
+@media (max-width: 700px) { .ux-preview-cover { width: 72px; height: 72px; font-size: 40px; } }
+
+.ux-library .fl-duration { position: static !important; white-space: nowrap; }
+@media (max-width: 700px) { .ux-library .fl-items > li { grid-template-columns: 36px minmax(0, 1fr) auto 30px; } }

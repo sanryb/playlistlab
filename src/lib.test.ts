@@ -3,6 +3,7 @@ import {
   exportText,
   fileProblem,
   moveTrack,
+  positionsLabel,
   suggestOrder,
   targetAt,
 } from "./lib";
@@ -50,5 +51,14 @@ describe("playlist operations", () => {
       fileProblem({ name: "song.mp3", size: 200 * 1024 * 1024 + 1 }),
     ).toContain("200 MB");
     expect(fileProblem({ name: "image.png", size: 1 })).not.toBeNull();
+  });
+});
+
+describe("positionsLabel", () => {
+  it("odmienia słowo pozycja po polsku", () => {
+    expect([0, 1, 2, 4, 5, 12, 14, 22, 25, 101, 104].map(positionsLabel)).toEqual([
+      "0 pozycji", "1 pozycja", "2 pozycje", "4 pozycje", "5 pozycji", "12 pozycji",
+      "14 pozycji", "22 pozycje", "25 pozycji", "101 pozycji", "104 pozycje",
+    ]);
   });
 });

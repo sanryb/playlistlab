@@ -10,6 +10,7 @@ import "./minimal.css";
 import "./entry.css";
 import "./music-view.css";
 import "./playlist-home.css";
+import "./ux.css";
 import { AppProvider } from "./store";
 import { PreferencesProvider } from "./preferences";
 ReactDOM.createRoot(document.getElementById("root")!).render(

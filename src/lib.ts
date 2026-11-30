@@ -135,3 +135,7 @@ export function fileProblem(file: Pick<File, "name" | "size">): string | null {
   if (!file.size) return "Plik jest pusty.";
   return null;
 }
+
+/** Polish plural for "pozycja": 1 pozycja, 2–4 pozycje, 5+ pozycji (12–14 → pozycji). */
+export const positionsLabel = (n: number) =>
+  `${n} ${n === 1 ? "pozycja" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "pozycje" : "pozycji"}`;

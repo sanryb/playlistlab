@@ -1,30 +1,60 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useStore } from "./store";
-import { formatTime, totalDuration } from "./lib";
+import { formatTime, positionsLabel, totalDuration } from "./lib";
 import { MusicArtwork } from "./MusicArtwork";
 import { isMusic, validMetric } from "./playlistOrdering";
+import { usePreferences } from "./preferences";
+
+const TIP_KEY = "playlistlab-home-tip-hidden";
+const readTipHidden = () => { try { return localStorage.getItem(TIP_KEY) === "1"; } catch { return false; } };
+
+function edited(iso: string | undefined) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
+  if (days <= 0) return "dziś";
+  if (days === 1) return "wczoraj";
+  if (days < 7) return days + " dni temu";
+  return date.toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
+}
 
 export function PlaylistHome() {
   const store = useStore();
-  const [filter,setFilter] = useState<"all" | "radio" | "playlist">("all");
-  const plans = store.playlists.filter(p => filter === "all" || (p.mode || "playlist") === filter);
+  const { preferences } = usePreferences();
+  const [filter, setFilter] = useState<"all" | "radio" | "playlist">("all");
+  const [tipHidden, setTipHidden] = useState(readTipHidden);
+  const sorted = [...store.playlists].sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+  const count = (mode: "all" | "radio" | "playlist") => store.playlists.filter(p => mode === "all" || (p.mode || "playlist") === mode).length;
+  const plans = sorted.filter(p => filter === "all" || (p.mode || "playlist") === filter);
+  const hideTip = () => { setTipHidden(true); try { localStorage.setItem(TIP_KEY, "1"); } catch { /* storage unavailable */ } };
+  const name = preferences.displayName.trim();
   return <main id="main" tabIndex={-1} className="playlist-home">
-    <header className="playlist-home-heading"><span>TWOJA MUZYKA, TWÓJ PLAN</span><h1>Moje plany</h1><p>Przygotuj audycję albo ułóż muzykę dla siebie.</p></header>
+    <header className="playlist-home-heading"><span>{name ? `CZEŚĆ, ${name.toLocaleUpperCase("pl")}!` : "TWOJA MUZYKA, TWÓJ PLAN"}</span><h1>Moje plany</h1><p>Wybierz plan, aby go edytować, albo utwórz nowy.</p></header>
     <div className="home-create-single"><Link to="/new" className="button"><span aria-hidden="true">+</span> Utwórz nowy plan</Link></div>
-    <div className="home-mode-filters" role="group" aria-label="Filtruj plany">{([['all','Wszystko'],['radio','Audycje'],['playlist','Playlisty']] as const).map(([value,label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}</div>
+    {!tipHidden && <section className="ux-tip" aria-label="Jak zacząć">
+      <ol>
+        <li><b>1</b><span><strong>Utwórz plan</strong>Playlista albo audycja radiowa</span></li>
+        <li><b>2</b><span><strong>Dodaj utwory</strong>Wystarczy tytuł i czas</span></li>
+        <li><b>3</b><span><strong>Ułóż kolejność</strong>Przeciągnij albo użyj strzałek</span></li>
+      </ol>
+      <button className="fl-text" onClick={hideTip}>Rozumiem, ukryj</button>
+    </section>}
+    {store.playlists.length > 0 && <div className="home-mode-filters" role="group" aria-label="Filtruj plany">{([["all", "Wszystko"], ["radio", "Audycje"], ["playlist", "Playlisty"]] as const).map(([value, label]) => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label} <span className="ux-count">{count(value)}</span></button>)}</div>}
     <section className="playlist-grid" aria-label="Zapisane plany">
       {plans.map(plan => {
         const tracks = store.playlistTracks(plan);
-        const rated = tracks.filter(t => isMusic(t) && validMetric(t,"energy") !== null);
-        const energy = rated.length ? Math.round(rated.reduce((sum,t) => sum + t.energy!,0) / rated.length) : null;
+        const rated = tracks.filter(t => isMusic(t) && validMetric(t, "energy") !== null);
+        const energy = rated.length ? Math.round(rated.reduce((sum, t) => sum + t.energy!, 0) / rated.length) : null;
+        const when = edited(plan.updated);
         return <Link to={"/playlist/" + plan.id} className="playlist-home-card" key={plan.id}>
-          <span className="playlist-card-art"><MusicArtwork seed={plan.title} /><span className={"plan-mode-badge"+(plan.mode === "radio" ? " is-radio" : "")}>{plan.mode === "radio" ? "◉ Audycja" : "♫ Playlista"}</span><span className="playlist-open-icon" aria-hidden="true">↗</span></span>
-          <strong>{plan.title}</strong><small>{plan.mode === "radio" ? "Audycja" : "Playlista"} · {tracks.length} pozycji · {formatTime(totalDuration(tracks))}</small>
-          {plan.mode === "radio" ? <span className="playlist-card-energy">Start {plan.startsAt || "18:00"} · Pasmo {formatTime(plan.targetSeconds || 3600)}</span> : energy !== null && <span className="playlist-card-energy"><span aria-hidden="true"><i style={{width:energy+"%"}} /></span>Energia {energy}/100{rated.length < tracks.filter(isMusic).length ? " · część utworów" : ""}</span>}
+          <span className="playlist-card-art"><MusicArtwork seed={plan.title} /><span className={"plan-mode-badge" + (plan.mode === "radio" ? " is-radio" : "")}>{plan.mode === "radio" ? "◉ Audycja" : "♫ Playlista"}</span><span className="playlist-open-icon" aria-hidden="true">Otwórz →</span></span>
+          <strong>{plan.title}</strong><small>{positionsLabel(tracks.length)} · {formatTime(totalDuration(tracks))}{when ? " · edytowano " + when : ""}</small>
+          {plan.mode === "radio" ? <span className="playlist-card-energy">Start {plan.startsAt || "18:00"} · Pasmo {formatTime(plan.targetSeconds || 3600)}</span> : energy !== null && <span className="playlist-card-energy"><span aria-hidden="true"><i style={{ width: energy + "%" }} /></span>Energia {energy}/100{rated.length < tracks.filter(isMusic).length ? " · część utworów" : ""}</span>}
         </Link>;
       })}
     </section>
-    {!plans.length && <p className="home-no-plans">{filter === "radio" ? "Tu pojawią się Twoje audycje. Utwórz nowy plan i wybierz audycję." : filter === "playlist" ? "Tu pojawią się Twoje playlisty. Utwórz nowy plan i wybierz playlistę." : "Twój pierwszy plan zaczyna się powyżej."}</p>}
+    {!plans.length && <div className="ux-home-empty"><span aria-hidden="true">{filter === "radio" ? "◉" : "♫"}</span><p>{filter === "radio" ? "Nie masz jeszcze żadnej audycji." : filter === "playlist" ? "Nie masz jeszcze żadnej playlisty." : "Nie masz jeszcze żadnego planu."}</p><Link to={"/new" + (filter === "all" ? "" : "?mode=" + filter)} className="fl-text">Utwórz {filter === "radio" ? "audycję" : filter === "playlist" ? "playlistę" : "pierwszy plan"} →</Link></div>}
   </main>;
 }

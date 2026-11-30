@@ -1,0 +1,19 @@
+import { Button, Dialog } from "./components";
+
+export function HelpDialog({ close }: { close: () => void }) {
+  return <Dialog title="Jak korzystać z PlaylistLab" onClose={close}>
+    <ol className="fl-help">
+      <li><strong>Utwórz plan</strong><p>Wybierz <em>Playlistę</em> (muzyka dla siebie) albo <em>Audycję radiową</em> (muzyka, wejścia i jingle w ustalonym czasie).</p></li>
+      <li><strong>Dodaj pozycje</strong><p>Wystarczy tytuł i długość, np. 3:45. Możesz też wybrać utwory z biblioteki albo wczytać listę CSV.</p></li>
+      <li><strong>Ustaw kolejność</strong><p>Przeciągnij wiersz albo użyj strzałek ↑ ↓. Czas i godziny przeliczają się same.</p></li>
+      <li><strong>Pobierz kopię</strong><p>Przycisk „Pobierz” zapisze plan jako JSON (do ponownego otwarcia) lub CSV (do arkusza i wydruku).</p></li>
+    </ol>
+    <div className="fl-help-note">
+      <h3>Gdzie są moje dane?</h3>
+      <p>Plany zapisują się w tej przeglądarce. Pliki muzyczne nie są nigdzie wysyłane — odsłuch działa tylko w bieżącej sesji.</p>
+      <p>Wyczyszczenie danych przeglądarki usuwa plany, dlatego warto co jakiś czas pobrać kopię.</p>
+      <p>Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania. Nazwy w przykładach są fikcyjne.</p>
+    </div>
+    <Button onClick={close}>Wszystko jasne</Button>
+  </Dialog>;
+}
