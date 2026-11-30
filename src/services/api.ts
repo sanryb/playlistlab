@@ -1,59 +1,103 @@
-import type { Playlist, Track } from "../types";
-const base = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+import type { AppData } from "../types";
+
+/** Adres API. Domyślnie ten sam serwer co frontend (Vite przekierowuje /api na backend). */
+const base = (import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  created_at: string;
+};
+export type ServerLibrary = AppData & { revision: number };
+
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  /** Treść odpowiedzi — np. przy konflikcie (409) zawiera najnowszą bibliotekę. */
+  data: unknown;
+  constructor(message: string, status: number, data?: unknown) {
     super(message);
     this.status = status;
+    this.data = data;
+  }
+  /** Brak połączenia z serwerem (backend wyłączony albo brak sieci). */
+  get offline() {
+    return this.status === 0;
   }
 }
-/** Real API adapter. The demo UI uses local state until FastAPI is available. */
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(base + path, {
-    ...init,
-    credentials: "include",
-    headers: {
-      ...(init?.body instanceof FormData
-        ? {}
-        : { "Content-Type": "application/json" }),
-      ...init?.headers,
-    },
-  });
-  if (!response.ok) {
-    let message = "Nie udało się wykonać operacji.";
-    try {
-      const e = await response.json();
-      if (typeof e.detail === "string") message = e.detail;
-    } catch {
-      /* HTTP status remains available. */
-    }
-    throw new ApiError(message, response.status);
+
+export const OFFLINE_MESSAGE =
+  "Nie można połączyć się z serwerem. Uruchom backend albo korzystaj bez konta.";
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(base + "/api" + path, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        // Wymagany przez backend przy zmianach danych (ochrona przed CSRF).
+        "X-PlaylistLab": "1",
+        ...init.headers,
+      },
+    });
+  } catch {
+    throw new ApiError(OFFLINE_MESSAGE, 0);
   }
   if (response.status === 204) return undefined as T;
-  return response.json();
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    /* Odpowiedź bez JSON — zostaje sam kod HTTP. */
+  }
+  if (!response.ok) {
+    // 502–504 zwraca serwer deweloperski Vite, gdy backend nie działa.
+    if (response.status >= 502 && response.status <= 504)
+      throw new ApiError(OFFLINE_MESSAGE, 0);
+    const detail =
+      data &&
+      typeof data === "object" &&
+      "detail" in data &&
+      typeof data.detail === "string"
+        ? data.detail
+        : "Nie udało się wykonać operacji.";
+    throw new ApiError(detail, response.status, data);
+  }
+  return data as T;
 }
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST",
+  body: JSON.stringify(body),
+});
+
 export const api = {
-  tracks: () => request<Track[]>("/tracks"),
-  playlists: () => request<Playlist[]>("/playlists"),
+  me: () => request<User>("/auth/me"),
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    library?: AppData,
+  ) =>
+    request<User>("/auth/register", json({ name, email, password, library })),
   login: (email: string, password: string) =>
-    request<{ id: string; name: string }>("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    }),
+    request<User>("/auth/login", json({ email, password })),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
-  upload: (file: File) => {
-    const body = new FormData();
-    body.append("file", file);
-    return request<{ id: string; job_id: string }>("/tracks", {
-      method: "POST",
-      body,
-    });
-  },
-  savePlaylist: (p: Playlist) =>
-    request<Playlist>(`/playlists/${p.id}`, {
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>(
+      "/auth/password",
+      json({ current_password: currentPassword, new_password: newPassword }),
+    ),
+  getLibrary: () => request<ServerLibrary>("/library"),
+  saveLibrary: (data: AppData, revision: number) =>
+    request<{ revision: number }>("/library", {
       method: "PUT",
-      body: JSON.stringify(p),
+      body: JSON.stringify({
+        tracks: data.tracks,
+        playlists: data.playlists,
+        revision,
+      }),
     }),
-  job: (id: string) =>
-    request<{ status: string; progress?: number }>(`/jobs/${id}`),
 };

@@ -5,15 +5,18 @@ import "@fontsource-variable/dm-sans";
 import "./styles/index.css";
 import App from "./App";
 import { AppProvider } from "./store";
+import { AuthProvider } from "./auth";
 import { PreferencesProvider } from "./preferences";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <HashRouter>
-      <AppProvider>
-        <PreferencesProvider>
-          <App />
-        </PreferencesProvider>
-      </AppProvider>
+      <AuthProvider>
+        <AppProvider>
+          <PreferencesProvider>
+            <App />
+          </PreferencesProvider>
+        </AppProvider>
+      </AuthProvider>
     </HashRouter>
   </React.StrictMode>,
 );

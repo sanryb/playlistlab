@@ -1,0 +1,121 @@
+"""Konta użytkowników i sesje logowania."""
+
+import sqlite3
+import threading
+import time
+import uuid
+from collections import defaultdict, deque
+from datetime import datetime, timedelta, timezone
+
+from . import security
+from .errors import ServiceError, TooManyRequests, Unauthorized
+
+SESSION_DAYS = 30
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.isoformat(timespec="seconds")
+
+
+def public_user(row: sqlite3.Row) -> dict:
+    return {"id": row["id"], "email": row["email"], "name": row["name"], "created_at": row["created_at"]}
+
+
+class LoginLimiter:
+    """Prosta ochrona przed zgadywaniem haseł: max N nieudanych prób na adres w oknie czasowym."""
+
+    def __init__(self, attempts: int = 5, window_seconds: int = 15 * 60, clock=time.monotonic):
+        self.attempts, self.window, self.clock = attempts, window_seconds, clock
+        self._failures: dict[str, deque] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def _prune(self, key: str) -> deque:
+        q, limit = self._failures[key], self.clock() - self.window
+        while q and q[0] < limit:
+            q.popleft()
+        return q
+
+    def check(self, key: str) -> None:
+        with self._lock:
+            if len(self._prune(key)) >= self.attempts:
+                raise TooManyRequests("Zbyt wiele nieudanych prób logowania. Spróbuj ponownie za kilka minut.")
+
+    def failed(self, key: str) -> None:
+        with self._lock:
+            self._prune(key).append(self.clock())
+
+    def reset(self, key: str) -> None:
+        with self._lock:
+            self._failures.pop(key, None)
+
+
+def register(conn: sqlite3.Connection, name: str, email: str, password: str) -> dict:
+    user_id = str(uuid.uuid4())
+    try:
+        with conn:
+            conn.execute(
+                "INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+                (user_id, email, name, security.hash_password(password), _iso(_now())),
+            )
+    except sqlite3.IntegrityError:
+        raise ServiceError("Konto z tym adresem e-mail już istnieje.", 409) from None
+    return public_user(conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
+
+
+def authenticate(conn: sqlite3.Connection, email: str, password: str, limiter: LoginLimiter | None = None) -> dict:
+    if limiter:
+        limiter.check(email)
+    row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    # Hash liczymy zawsze, także dla nieistniejącego konta (ten sam czas odpowiedzi).
+    ok = security.verify_password(password, row["password_hash"] if row else security.DUMMY_HASH)
+    if not row or not ok:
+        if limiter:
+            limiter.failed(email)
+        raise Unauthorized("Nieprawidłowy e-mail lub hasło.")
+    if limiter:
+        limiter.reset(email)
+    return public_user(row)
+
+
+def create_session(conn: sqlite3.Connection, user_id: str) -> str:
+    token, now = security.new_session_token(), _now()
+    with conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (_iso(now),))
+        conn.execute(
+            "INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (security.token_hash(token), user_id, _iso(now), _iso(now + timedelta(days=SESSION_DAYS))),
+        )
+    return token
+
+
+def user_for_token(conn: sqlite3.Connection, token: str | None) -> dict | None:
+    if not token or len(token) > 200:
+        return None
+    row = conn.execute(
+        "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+        (security.token_hash(token), _iso(_now())),
+    ).fetchone()
+    return public_user(row) if row else None
+
+
+def end_session(conn: sqlite3.Connection, token: str | None) -> None:
+    if token:
+        with conn:
+            conn.execute("DELETE FROM sessions WHERE token_hash = ?", (security.token_hash(token),))
+
+
+def change_password(conn: sqlite3.Connection, user_id: str, current: str, new: str, keep_token: str | None) -> None:
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row or not security.verify_password(current, row["password_hash"]):
+        raise ServiceError("Obecne hasło jest nieprawidłowe.", 400)
+    if current == new:
+        raise ServiceError("Nowe hasło musi różnić się od obecnego.", 400)
+    keep = security.token_hash(keep_token) if keep_token else ""
+    with conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (security.hash_password(new), user_id))
+        # Wyloguj wszystkie inne urządzenia — zostaje tylko bieżąca sesja.
+        conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, keep))

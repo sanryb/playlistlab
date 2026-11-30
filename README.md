@@ -2,12 +2,15 @@
 
 Aplikacja webowa do układania **playlist** i **audycji radiowych**. Dodajesz pozycje (tytuł i czas), ustawiasz kolejność, a aplikacja liczy czas, godziny emisji i przebieg energii. Muzyka nie jest nigdzie wysyłana: plany zapisują się w przeglądarce, a pliki MP3/WAV służą tylko do odsłuchu w bieżącej sesji.
 
-Projekt studencki. Frontend: **React 19 + TypeScript + Vite**, zwykły CSS.
+Projekt studencki. Frontend: **React 19 + TypeScript + Vite**, zwykły CSS. Backend: **Python + FastAPI + SQLite** — konta użytkowników i zapis planów na serwerze.
 
 ## Uruchomienie
 
-**Windows, bez terminala:** dwukrotnie kliknij `Uruchom aplikacje.cmd`. Aplikacja otworzy się pod adresem http://127.0.0.1:5175/.
-Jeśli w folderze nie ma `node_modules`, skrypt podłączy biblioteki z sąsiedniego folderu `playlistlab-frontend` (łącze katalogów, bez kopiowania).
+**Windows, bez terminala:** dwukrotnie kliknij `Uruchom aplikacje.cmd`. Aplikacja otworzy się pod adresem http://127.0.0.1:5175/, a w osobnym oknie wystartuje backend (http://127.0.0.1:8000).
+
+- Przy pierwszym uruchomieniu backend tworzy środowisko Pythona (`backend/.venv`) i instaluje biblioteki — potrzebny jest **Python 3.10+** i internet. Kolejne uruchomienia są szybkie.
+- Bez Pythona aplikacja działa dalej w trybie **bez konta** (plany w przeglądarce).
+- Jeśli w folderze nie ma `node_modules`, skrypt podłączy biblioteki z sąsiedniego folderu `playlistlab-frontend` (łącze katalogów, bez kopiowania).
 
 **Terminal** (Node.js 22.12+ i pnpm):
 
@@ -20,6 +23,18 @@ pnpm build        # wersja produkcyjna w folderze dist/
 pnpm format       # formatowanie kodu (Prettier)
 ```
 
+Backend osobno (w folderze `backend`):
+
+```sh
+python -m venv .venv
+.venv\Scripts\activate           # Windows (Linux/macOS: source .venv/bin/activate)
+pip install -r requirements-dev.txt
+uvicorn app.main:create_app --factory --port 8000
+pytest -v                         # testy logiki i API
+```
+
+Dokumentacja API (interaktywna, z możliwością wysyłania zapytań): http://127.0.0.1:8000/api/docs. Na Windows testy uruchomisz też plikiem `backend/Uruchom testy.cmd`.
+
 ## Co potrafi
 
 - **Playlisty:** dodawanie utworów ręcznie, z biblioteki lub z pliku CSV/JSON; zmiana kolejności przeciąganiem lub strzałkami; BPM i energia (0–100) każdego utworu; automatyczne układanie: BPM rosnąco/malejąco, punkt kulminacyjny, pod sen, bieganie, nocny klimat, poranek — z podglądem i cofaniem.
@@ -29,7 +44,9 @@ pnpm format       # formatowanie kodu (Prettier)
 - **Ustawienia:** nazwa, zdjęcie i opis profilu, domyślny czas audycji, zwarte listy, ograniczenie animacji.
 - Widoki dopasowane do telefonu (dolne menu).
 
-**Jeszcze bez backendu:** logowanie, rejestracja i zmiana hasła to na razie podgląd formularzy — dane nie są nigdzie wysyłane. Adapter API do przyszłego backendu (FastAPI) jest w `src/services/api.ts`, adres w `.env.example`.
+- **Konta:** rejestracja, logowanie, wylogowanie, zmiana hasła (wylogowuje pozostałe urządzenia). Przy rejestracji można przenieść na konto plany z przeglądarki.
+- **Zapis na koncie:** po zalogowaniu plany zapisują się na serwerze automatycznie, chwilę po ostatniej zmianie. Znacznik w widoku planu pokazuje stan („Zapisano na koncie”, „Zapisywanie…”, błąd z przyciskiem „Spróbuj ponownie”). Jeśli plany zmieniono w międzyczasie na innym urządzeniu, aplikacja wczytuje najnowszą wersję i informuje o tym.
+- **Bez konta** wszystko działa jak dotąd — plany są w tej przeglądarce i nie mieszają się z planami z konta.
 
 ## Struktura
 
@@ -54,14 +71,50 @@ src/
   radioTools.ts         szablony audycji, dobieranie muzyki do czasu
   lib.ts                formatowanie czasu, przesuwanie pozycji, walidacja plików
   data.ts, types.ts     dane przykładowe i typy
-  services/             storage.ts (odczyt plików audio), api.ts (przyszły backend)
+  auth.tsx              stan logowania (konto / gość)
+  services/             api.ts (komunikacja z backendem), storage.ts (odczyt plików audio)
   *.test.ts             testy logiki
 
   styles/index.css      jedyne miejsce importu stylów — kolejność plików ma znaczenie
+
+backend/
+  app/main.py           aplikacja FastAPI (create_app), obsługa błędów, CORS
+  app/routes/           trasy: auth.py (/api/auth/...), library.py (/api/library)
+  app/deps.py           zależności: połączenie z bazą, zalogowany użytkownik, ochrona CSRF
+  app/accounts.py       konta, sesje, limit nieudanych logowań
+  app/library.py        zapis i odczyt planów z kontrolą wersji
+  app/schemas.py        walidacja danych (Pydantic)
+  app/security.py       hashowanie haseł (scrypt), tokeny sesji
+  app/db.py             baza SQLite (plik backend/data/playlistlab.db)
+  tests/                test_core.py (logika), test_api.py (całe API przez HTTP)
 ```
+
+## API
+
+| Metoda | Adres | Opis |
+|---|---|---|
+| POST | `/api/auth/register` | załóż konto (opcjonalnie z planami z przeglądarki) i zaloguj |
+| POST | `/api/auth/login` | zaloguj |
+| POST | `/api/auth/logout` | wyloguj |
+| GET | `/api/auth/me` | dane zalogowanego użytkownika |
+| POST | `/api/auth/password` | zmień hasło |
+| GET | `/api/library` | utwory i plany użytkownika z numerem wersji |
+| PUT | `/api/library` | zapisz utwory i plany (409, gdy wersja jest nieaktualna) |
+| GET | `/api/health` | czy serwer działa |
+
+## Bezpieczeństwo
+
+- Hasła: **scrypt** z losową solą (biblioteka standardowa Pythona); w bazie nie ma haseł w postaci jawnej.
+- Sesja: losowy token w ciasteczku `httpOnly` + `SameSite=Lax` (JavaScript nie ma do niego dostępu); w bazie tylko skrót SHA-256 tokenu. Sesja wygasa po 30 dniach.
+- Ochrona przed CSRF: zapytania zmieniające dane wymagają nagłówka `X-PlaylistLab`, którego obca strona nie może dodać.
+- Limit 5 nieudanych logowań na adres w ciągu 15 minut; ten sam komunikat dla złego hasła i nieistniejącego konta.
+- Zmiana hasła wylogowuje pozostałe urządzenia. Każdy widzi wyłącznie własne plany.
+- Wszystkie dane wejściowe walidowane (Pydantic), limit 5 MB na bibliotekę.
+
+Na serwerze w internecie: ustaw `PLAYLISTLAB_SECURE_COOKIES=1` (ciasteczka tylko przez HTTPS) i `PLAYLISTLAB_ORIGINS` na adres frontendu.
 
 ## Dane i prywatność
 
-Plany i ustawienia są w `localStorage` tej przeglądarki. Wyczyszczenie danych przeglądarki je usuwa — warto pobierać kopię JSON. Nowe pliki audio są tylko w pamięci bieżącej sesji. Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania; nazwy utworów w danych przykładowych są fikcyjne.
+Bez konta plany i ustawienia są w `localStorage` tej przeglądarki — wyczyszczenie danych przeglądarki je usuwa, warto pobierać kopię JSON. Z kontem plany są w bazie SQLite na serwerze (`backend/data/`). Zdjęcie profilowe i ustawienia wyglądu zostają zawsze na urządzeniu. Nowe pliki audio są tylko w pamięci bieżącej sesji. Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania; nazwy utworów w danych przykładowych są fikcyjne.
 
 Historia zmian: [CHANGELOG.md](CHANGELOG.md).

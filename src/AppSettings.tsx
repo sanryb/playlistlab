@@ -2,11 +2,41 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "./components";
 import { usePreferences } from "./preferences";
+import { useAuth } from "./auth";
+import { ApiError } from "./services/api";
 
 function SecuritySettings() {
+  const auth = useAuth();
   const [error, setError] = useState(""),
-    [checked, setChecked] = useState(false),
+    [done, setDone] = useState(false),
+    [busy, setBusy] = useState(false),
     [visible, setVisible] = useState(false);
+  if (!auth.user)
+    return (
+      <section className="settings-card security-card">
+        <div className="settings-section-heading">
+          <span className="security-mark" aria-hidden="true">
+            ◇
+          </span>
+          <div>
+            <h2>Hasło i logowanie</h2>
+            <p>Korzystasz bez konta — plany są tylko w tej przeglądarce.</p>
+          </div>
+        </div>
+        <p className="settings-note">
+          Załóż konto, aby mieć hasło, zapisywać plany na serwerze i otwierać je
+          na innych urządzeniach.
+        </p>
+        <div className="ux-form-actions">
+          <Link to="/register" className="button">
+            Załóż konto
+          </Link>
+          <Link to="/login" className="fl-text">
+            Mam już konto — zaloguj się
+          </Link>
+        </div>
+      </section>
+    );
   return (
     <section className="settings-card security-card">
       <div className="settings-section-heading">
@@ -15,39 +45,44 @@ function SecuritySettings() {
         </span>
         <div>
           <h2>Zmiana hasła</h2>
-          <p>Zadbaj o dostęp do swojego konta.</p>
+          <p>Po zmianie hasła pozostałe urządzenia zostaną wylogowane.</p>
         </div>
       </div>
-      <p className="settings-preview-note">
-        Podgląd formularza. Zmiana hasła będzie dostępna po podłączeniu obsługi
-        kont.
-      </p>
       <form
         className="fl-form"
         onChange={() => {
           setError("");
-          setChecked(false);
+          setDone(false);
         }}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
+          if (busy) return;
           const form = e.currentTarget,
             data = new FormData(form);
           const current = String(data.get("current") || ""),
             next = String(data.get("next") || ""),
             repeat = String(data.get("repeat") || "");
-          if (next !== repeat) {
-            setError("Nowe hasła muszą być takie same.");
-            return;
+          if (next !== repeat)
+            return setError("Nowe hasła muszą być takie same.");
+          if (current === next)
+            return setError("Nowe hasło musi różnić się od obecnego.");
+          setBusy(true);
+          try {
+            await auth.changePassword(current, next);
+            form.reset();
+            setVisible(false);
+            setDone(true);
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 401)
+              auth.sessionExpired();
+            setError(
+              err instanceof ApiError
+                ? err.message
+                : "Nie udało się zmienić hasła.",
+            );
+          } finally {
+            setBusy(false);
           }
-          if (current === next) {
-            setError("Nowe hasło powinno różnić się od obecnego.");
-            return;
-          }
-          // Preview only: passwords never leave this form, enter state, logs or storage.
-          form.reset();
-          setVisible(false);
-          setChecked(true);
-          setError("");
         }}
       >
         <label>
@@ -98,23 +133,26 @@ function SecuritySettings() {
             {error}
           </p>
         )}
-        {checked && (
+        {done && (
           <p className="settings-saved" role="status">
-            Formularz jest poprawny. Hasło nie zostało zmienione ani wysłane.
-            Pola zostały wyczyszczone.
+            Hasło zostało zmienione. Inne urządzenia zostały wylogowane.
           </p>
         )}
-        <Button type="submit">Sprawdź formularz zmiany hasła</Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? "Zmieniam…" : "Zmień hasło"}
+        </Button>
       </form>
       <div className="settings-security-info">
-        <h3>Sesje i adres e-mail</h3>
+        <h3>Konto</h3>
         <p>
-          Korzystasz bez konta. Zarządzanie adresem e-mail, urządzeniami i
-          weryfikacją logowania wymaga obsługi kont na serwerze.
+          Zalogowano jako <strong>{auth.user.email}</strong>. Konto założone{" "}
+          {new Date(auth.user.created_at).toLocaleDateString("pl-PL", {
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+          })}
+          .
         </p>
-        <Link to="/login" className="fl-text">
-          Przejdź do formularza logowania →
-        </Link>
       </div>
     </section>
   );
@@ -122,6 +160,8 @@ function SecuritySettings() {
 
 export function AppSettings({ logout }: { logout: () => void }) {
   const { preferences, save } = usePreferences();
+  const auth = useAuth();
+  const accountName = auth.user?.name || "Gość";
   const [draft, setDraft] = useState(preferences),
     [tab, setTab] = useState<"account" | "app" | "security">("account");
   const [message, setMessage] = useState(""),
@@ -240,12 +280,18 @@ export function AppSettings({ logout }: { logout: () => void }) {
                   {draft.avatar ? (
                     <img src={draft.avatar} alt="" />
                   ) : (
-                    (draft.displayName.trim() || "G").slice(0, 1).toUpperCase()
+                    (draft.displayName.trim() || accountName)
+                      .slice(0, 1)
+                      .toUpperCase()
                   )}
                 </span>
                 <div>
-                  <h2>{draft.displayName.trim() || "Gość"}</h2>
-                  <small>Tryb demonstracyjny · bez konta</small>
+                  <h2>{draft.displayName.trim() || accountName}</h2>
+                  <small>
+                    {auth.user
+                      ? auth.user.email
+                      : "Bez konta · plany w tej przeglądarce"}
+                  </small>
                 </div>
               </div>
               <div className="profile-photo-actions">
@@ -315,12 +361,17 @@ export function AppSettings({ logout }: { logout: () => void }) {
                 </small>
               </label>
               <p className="settings-note">
-                Zdjęcie, nazwa i opis zapisują się tylko na tym urządzeniu.
-                Obsługa kont nie jest jeszcze podłączona.
+                Zdjęcie, wyświetlana nazwa i opis zapisują się na tym
+                urządzeniu.
+                {auth.user
+                  ? " Plany zapisują się na Twoim koncie."
+                  : " Załóż konto, aby plany były dostępne na każdym urządzeniu."}
               </p>
-              <Link className="fl-text" to="/login">
-                Zobacz formularz logowania →
-              </Link>
+              {!auth.user && (
+                <Link className="fl-text" to="/register">
+                  Załóż konto →
+                </Link>
+              )}
             </>
           ) : (
             <>
@@ -408,16 +459,18 @@ export function AppSettings({ logout }: { logout: () => void }) {
           </Button>
         </form>
       )}
-      <section className="settings-logout">
-        <div>
-          <h2>Zakończ pracę</h2>
-          <p>
-            Wylogowanie w wersji demonstracyjnej wraca do strony głównej. Twoje
-            plany pozostają na tym urządzeniu.
-          </p>
-        </div>
-        <button onClick={logout}>Wyloguj się ↗</button>
-      </section>
+      {auth.user && (
+        <section className="settings-logout">
+          <div>
+            <h2>Wyloguj się</h2>
+            <p>
+              Plany zostaną na Twoim koncie. Na tym urządzeniu zobaczysz z
+              powrotem plany zapisane bez konta.
+            </p>
+          </div>
+          <button onClick={logout}>Wyloguj się</button>
+        </section>
+      )}
     </main>
   );
 }

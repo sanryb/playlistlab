@@ -1,0 +1,65 @@
+"""Trasy kont: rejestracja, logowanie, wylogowanie, dane konta, zmiana hasła."""
+
+import sqlite3
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from .. import accounts, library
+from ..deps import SESSION_COOKIE, current_user, get_conn, require_app_header, session_token
+from ..schemas import Credentials, PasswordChangeIn, RegisterIn, UserOut
+
+router = APIRouter(prefix="/api/auth", tags=["Konto"])
+
+
+def _set_session_cookie(request: Request, response: Response, token: str) -> None:
+    response.set_cookie(
+        SESSION_COOKIE,
+        token,
+        max_age=accounts.SESSION_DAYS * 24 * 3600,
+        httponly=True,  # JavaScript nie ma dostępu do tokenu
+        samesite="lax",
+        secure=request.app.state.secure_cookies,
+        path="/",
+    )
+
+
+@router.post("/register", response_model=UserOut, status_code=201, dependencies=[Depends(require_app_header)])
+def register(body: RegisterIn, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_conn)):
+    """Zakłada konto i od razu loguje. Opcjonalnie zapisuje plany przeniesione z przeglądarki."""
+    user = accounts.register(conn, body.name, body.email, body.password)
+    if body.library is not None:
+        library.save_library(conn, user["id"], body.library.model_dump(exclude_none=True), 0)
+    _set_session_cookie(request, response, accounts.create_session(conn, user["id"]))
+    return user
+
+
+@router.post("/login", response_model=UserOut, dependencies=[Depends(require_app_header)])
+def login(body: Credentials, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_conn)):
+    user = accounts.authenticate(conn, body.email, body.password, request.app.state.limiter)
+    _set_session_cookie(request, response, accounts.create_session(conn, user["id"]))
+    return user
+
+
+@router.post("/logout", status_code=204, dependencies=[Depends(require_app_header)])
+def logout(request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    accounts.end_session(conn, session_token(request))
+    response = Response(status_code=204)
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
+    return response
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: dict = Depends(current_user)):
+    return user
+
+
+@router.post("/password", status_code=204, dependencies=[Depends(require_app_header)])
+def change_password(
+    body: PasswordChangeIn,
+    request: Request,
+    user: dict = Depends(current_user),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> Response:
+    """Zmienia hasło i wylogowuje pozostałe urządzenia."""
+    accounts.change_password(conn, user["id"], body.current_password, body.new_password, session_token(request))
+    return Response(status_code=204)

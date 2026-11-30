@@ -1,5 +1,13 @@
 # Historia zmian
 
+## 0.4.0 — backend: konta i zapis planów na serwerze
+
+- Backend w **FastAPI + SQLite** (`backend/`): rejestracja, logowanie, wylogowanie, zmiana hasła, zapis i odczyt planów z kontrolą wersji.
+- Bezpieczeństwo: hasła scrypt, sesje w ciasteczku httpOnly (w bazie tylko skrót tokenu), ochrona CSRF nagłówkiem, limit nieudanych logowań, walidacja Pydantic.
+- Frontend: prawdziwe logowanie i rejestracja (z opcją przeniesienia planów z przeglądarki), zmiana hasła w ustawieniach, automatyczny zapis na koncie ze znacznikiem stanu, obsługa konfliktu między urządzeniami, braku połączenia i wygasłej sesji. Tryb bez konta działa jak wcześniej.
+- `Uruchom aplikacje.cmd` uruchamia też backend; `backend/Uruchom testy.cmd` uruchamia testy.
+- Testy: 18 testów logiki backendu, 12 testów API, scenariusz end-to-end w przeglądarce (30 kroków).
+
 ## 0.3.0 — porządki w projekcie
 
 - Usunięty martwy kod: stary interfejs „DJ Set Planner” (`App.tsx`, ok. 1900 linii), moduł szkiców kolejności, nieużywane komponenty (odtwarzacz, stary sidebar, ikony) i funkcje (stare układanie po osadzeniach audio, eksport M3U) wraz z ich testami, 37 nieużywanych ikon SVG.

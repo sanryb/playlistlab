@@ -1404,3 +1404,50 @@
     grid-template-columns: 36px minmax(0, 1fr) auto 30px;
   }
 }
+
+/* ---------- Konto i synchronizacja (backend) ---------- */
+.ux-saved.is-saving,
+.ux-saved.is-loading {
+  color: #c9bdf5;
+}
+.ux-saved.is-error {
+  color: #f3a0a0;
+  opacity: 1;
+}
+.ux-saved.is-error .fl-text {
+  font-size: 11px;
+  color: #ffd1d1;
+  text-decoration: underline;
+  margin-left: 4px;
+}
+.ux-signin-link {
+  font-size: 11px;
+  color: var(--ux-accent-soft);
+  text-decoration: none;
+  line-height: 1.4;
+  padding: 4px 0;
+}
+.ux-signin-link:hover {
+  text-decoration: underline;
+}
+.ux-check {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  color: #c9cbd8;
+  cursor: pointer;
+}
+.ux-check input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ux-accent);
+  flex: none;
+}
+.entry-form .button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}

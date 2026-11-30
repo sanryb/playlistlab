@@ -15,6 +15,7 @@ import { NewPlan } from "./NewPlan";
 import { AppSettings } from "./AppSettings";
 import { usePreferences } from "./preferences";
 import { HelpDialog } from "./HelpDialog";
+import { useAuth, useDisplayName } from "./auth";
 import { Workspace } from "./PlanWorkspace";
 
 function StartPlan() {
@@ -22,12 +23,13 @@ function StartPlan() {
 }
 function Avatar() {
   const { preferences } = usePreferences();
+  const name = useDisplayName();
   return (
     <span className="account-avatar" aria-hidden="true">
       {preferences.avatar ? (
         <img src={preferences.avatar} alt="" />
       ) : (
-        (preferences.displayName || "G").slice(0, 1).toUpperCase()
+        name.slice(0, 1).toUpperCase()
       )}
     </span>
   );
@@ -35,11 +37,15 @@ function Avatar() {
 export default function App() {
   const { playlists } = useStore();
   const { preferences } = usePreferences();
+  const auth = useAuth();
+  const name = useDisplayName();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [help, setHelp] = useState(false);
-  const logout = () =>
+  const logout = async () => {
+    await auth.logout().catch(() => undefined);
     navigate("/", { replace: true, state: { loggedOut: true } });
+  };
   const entry = ["/", "/login", "/register"].includes(pathname);
   const plansActive =
     pathname === "/playlists" || pathname.startsWith("/playlist/");
@@ -132,14 +138,24 @@ export default function App() {
             >
               <Avatar />
               <div>
-                <strong>{preferences.displayName || "Gość"}</strong>
-                <small>Ustawienia konta</small>
+                <strong>{name}</strong>
+                <small>
+                  {auth.user
+                    ? auth.user.email
+                    : "Bez konta · plany w przeglądarce"}
+                </small>
               </div>
               <span aria-hidden="true" className="ux-gear">
                 ⚙
               </span>
             </Link>
-            <button onClick={logout}>Wyloguj się</button>
+            {auth.user ? (
+              <button onClick={() => void logout()}>Wyloguj się</button>
+            ) : (
+              <Link to="/login" className="ux-signin-link">
+                Zaloguj się, aby zapisywać plany na koncie →
+              </Link>
+            )}
           </div>
         </aside>
       )}

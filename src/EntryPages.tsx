@@ -1,18 +1,30 @@
 import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "./auth";
+import { useStore } from "./store";
+import { ApiError } from "./services/api";
 import { Button } from "./components";
 
 function EntryHeader() {
+  const { user } = useAuth();
   return (
     <header className="entry-header">
       <Link to="/" className="fl-brand">
         <span aria-hidden="true">≋</span>PlaylistLab
       </Link>
       <nav aria-label="Konto">
-        <Link to="/login">Zaloguj się</Link>
-        <Link to="/register" className="ux-entry-cta">
-          Załóż konto
-        </Link>
+        {user ? (
+          <Link to="/playlists" className="ux-entry-cta">
+            Moje plany
+          </Link>
+        ) : (
+          <>
+            <Link to="/login">Zaloguj się</Link>
+            <Link to="/register" className="ux-entry-cta">
+              Załóż konto
+            </Link>
+          </>
+        )}
       </nav>
     </header>
   );
@@ -68,6 +80,7 @@ function PlannerPreview() {
 
 export function WelcomePage() {
   const location = useLocation();
+  const { user } = useAuth();
   return (
     <div className="entry-page">
       <EntryHeader />
@@ -86,19 +99,24 @@ export function WelcomePage() {
             </p>
             <div className="ux-welcome-actions">
               <Link to="/playlists" className="button">
-                Otwórz planer bez konta <span aria-hidden="true">→</span>
+                {user ? "Przejdź do moich planów" : "Otwórz planer bez konta"}{" "}
+                <span aria-hidden="true">→</span>
               </Link>
-              <Link to="/register" className="ux-ghost-btn">
-                Załóż konto
-              </Link>
+              {!user && (
+                <Link to="/register" className="ux-ghost-btn">
+                  Załóż konto
+                </Link>
+              )}
             </div>
             <small>
-              Twoje plany zapisują się na tym urządzeniu. Bez wysyłania muzyki
-              do chmury.
+              {user
+                ? `Zalogowano jako ${user.email}. Plany zapisują się na Twoim koncie.`
+                : "Bez konta plany zapisują się na tym urządzeniu. Z kontem — na serwerze, dostępne wszędzie."}
             </small>
             {location.state?.loggedOut && (
               <div className="logout-message" role="status">
-                Wylogowano. Twoje plany pozostały na tym urządzeniu.
+                Wylogowano. Plany z konta czekają na serwerze — zaloguj się, aby
+                do nich wrócić.
               </div>
             )}
           </div>
@@ -140,25 +158,71 @@ export function WelcomePage() {
 }
 
 export function AccountPage({ register = false }: { register?: boolean }) {
+  const auth = useAuth();
+  const store = useStore();
+  const navigate = useNavigate();
   const [error, setError] = useState(""),
-    [submitted, setSubmitted] = useState(false);
-  function submit(e: FormEvent<HTMLFormElement>) {
+    [busy, setBusy] = useState(false);
+  const localPlans = store.localData().playlists.length;
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
     setError("");
-    const form = e.currentTarget,
-      data = new FormData(form);
-    if (register && !String(data.get("name") || "").trim()) {
-      setError("Wpisz swoje imię.");
-      return;
+    const data = new FormData(e.currentTarget);
+    const email = String(data.get("email") || "").trim(),
+      password = String(data.get("password") || "");
+    if (register) {
+      const name = String(data.get("name") || "").trim();
+      if (!name) return setError("Wpisz swoje imię.");
+      if (password !== data.get("repeat"))
+        return setError("Hasła muszą być takie same.");
     }
-    if (register && data.get("password") !== data.get("repeat")) {
-      setError("Hasła muszą być takie same.");
-      return;
+    setBusy(true);
+    try {
+      if (register) {
+        const bring = data.get("bring") === "on";
+        await auth.register(
+          String(data.get("name")).trim(),
+          email,
+          password,
+          bring ? store.localData() : undefined,
+        );
+      } else {
+        await auth.login(email, password);
+      }
+      navigate("/playlists", { replace: true });
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Coś poszło nie tak. Spróbuj ponownie.",
+      );
+      setBusy(false);
     }
-    // UI preview only: never transmit, log or persist account details or passwords.
-    form.reset();
-    setSubmitted(true);
   }
+
+  if (auth.status === "user" && auth.user)
+    return (
+      <div className="entry-page">
+        <EntryHeader />
+        <main id="main" className="entry-auth">
+          <section className="entry-card">
+            <span className="ux-auth-mark" aria-hidden="true">
+              ≋
+            </span>
+            <h1>Jesteś zalogowana</h1>
+            <p className="entry-subtitle">Konto: {auth.user.email}</p>
+            <div className="entry-account-result">
+              <Link to="/playlists" className="button">
+                Przejdź do moich planów
+              </Link>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+
   return (
     <div className="entry-page">
       <EntryHeader />
@@ -170,94 +234,86 @@ export function AccountPage({ register = false }: { register?: boolean }) {
           <h1>{register ? "Załóż konto" : "Dobrze Cię widzieć"}</h1>
           <p className="entry-subtitle">
             {register
-              ? "Twoje miejsce na playlisty i audycje."
+              ? "Plany zapiszą się na koncie — otworzysz je na każdym urządzeniu."
               : "Zaloguj się do PlaylistLab."}
           </p>
-          <div className="entry-preview-note">
-            Podgląd formularza. Obsługa kont nie jest jeszcze podłączona.
-          </div>
-          {submitted ? (
-            <div className="entry-account-result" role="status">
-              <h2>
-                {register
-                  ? "Formularz rejestracji gotowy"
-                  : "Formularz logowania gotowy"}
-              </h2>
-              <p>
-                {register
-                  ? "Konto nie zostało utworzone."
-                  : "Nie nastąpiło logowanie."}{" "}
-                Dane nie zostały wysłane ani zapisane. Możesz teraz korzystać z
-                planera bez konta.
-              </p>
-              <Link to="/playlists" className="button">
-                Przejdź do planera
-              </Link>
-              <button className="fl-text" onClick={() => setSubmitted(false)}>
-                Wróć do formularza
-              </button>
+          {!auth.serverAvailable && (
+            <div className="entry-preview-note" role="status">
+              Serwer jest niedostępny. Uruchom backend (plik „Uruchom
+              aplikacje.cmd”) albo korzystaj bez konta.
             </div>
-          ) : (
-            <form className="fl-form entry-form" onSubmit={submit}>
-              {register && (
-                <label>
-                  Imię
-                  <input
-                    name="name"
-                    autoComplete="given-name"
-                    required
-                    maxLength={100}
-                    placeholder="Twoje imię"
-                  />
-                </label>
-              )}
-              <label>
-                E-mail
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  maxLength={254}
-                  placeholder="ty@przyklad.pl"
-                />
-              </label>
-              <label>
-                Hasło
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete={register ? "new-password" : "current-password"}
-                  required
-                  minLength={register ? 8 : undefined}
-                  maxLength={128}
-                  placeholder={register ? "Minimum 8 znaków" : "Twoje hasło"}
-                />
-              </label>
-              {register && (
-                <label>
-                  Powtórz hasło
-                  <input
-                    name="repeat"
-                    type="password"
-                    autoComplete="new-password"
-                    required
-                    minLength={8}
-                    maxLength={128}
-                    placeholder="Wpisz hasło jeszcze raz"
-                  />
-                </label>
-              )}
-              {error && (
-                <p role="alert" className="fl-error">
-                  {error}
-                </p>
-              )}
-              <Button type="submit">
-                {register ? "Załóż konto" : "Zaloguj się"}
-              </Button>
-            </form>
           )}
+          <form
+            className="fl-form entry-form"
+            onSubmit={(e) => void submit(e)}
+            aria-busy={busy}
+          >
+            {register && (
+              <label>
+                Imię
+                <input
+                  name="name"
+                  autoComplete="given-name"
+                  required
+                  maxLength={100}
+                  placeholder="Twoje imię"
+                />
+              </label>
+            )}
+            <label>
+              E-mail
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+                placeholder="ty@przyklad.pl"
+              />
+            </label>
+            <label>
+              Hasło
+              <input
+                name="password"
+                type="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                required
+                minLength={register ? 8 : undefined}
+                maxLength={128}
+                placeholder={register ? "Minimum 8 znaków" : "Twoje hasło"}
+              />
+            </label>
+            {register && (
+              <label>
+                Powtórz hasło
+                <input
+                  name="repeat"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  placeholder="Wpisz hasło jeszcze raz"
+                />
+              </label>
+            )}
+            {register && localPlans > 0 && (
+              <label className="ux-check">
+                <input type="checkbox" name="bring" defaultChecked />
+                <span>
+                  Przenieś moje plany z tej przeglądarki na konto ({localPlans})
+                </span>
+              </label>
+            )}
+            {error && (
+              <p role="alert" className="fl-error">
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={busy}>
+              {busy ? "Chwileczkę…" : register ? "Załóż konto" : "Zaloguj się"}
+            </Button>
+          </form>
           <div className="entry-switch">
             {register ? (
               <>

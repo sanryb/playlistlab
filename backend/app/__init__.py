@@ -1,0 +1,1 @@
+"""PlaylistLab — backend (FastAPI + SQLite)."""

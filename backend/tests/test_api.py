@@ -1,0 +1,126 @@
+"""Testy HTTP całego API (FastAPI + TestClient).
+
+Wymagają: pip install -r requirements-dev.txt
+"""
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("httpx")
+
+from fastapi.testclient import TestClient  # noqa: E402
+
+from app.main import create_app  # noqa: E402
+from tests.test_core import sample_library  # noqa: E402
+
+H = {"X-PlaylistLab": "1"}
+
+
+@pytest.fixture
+def client(tmp_path):
+    with TestClient(create_app(tmp_path / "test.db")) as c:
+        yield c
+
+
+def register(client, email="sandra@example.com", **extra):
+    body = {"name": "Sandra", "email": email, "password": "dlugie-haslo", **extra}
+    return client.post("/api/auth/register", json=body, headers=H)
+
+
+def test_health_and_docs(client):
+    assert client.get("/api/health").json() == {"status": "ok"}
+    assert client.get("/api/docs").status_code == 200
+    assert "/api/library" in client.get("/api/openapi.json").json()["paths"]
+
+
+def test_register_sets_httponly_cookie_and_me_works(client):
+    r = register(client)
+    assert r.status_code == 201 and r.json()["email"] == "sandra@example.com"
+    cookie = r.headers["set-cookie"].lower()
+    assert "playlistlab_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie
+    assert "password" not in r.text
+    assert client.get("/api/auth/me").json()["name"] == "Sandra"
+
+
+def test_requests_without_app_header_are_rejected(client):
+    r = client.post("/api/auth/register", json={"name": "A", "email": "a@b.pl", "password": "dlugie-haslo"})
+    assert r.status_code == 403
+
+
+def test_duplicate_email_and_validation_messages_are_polish(client):
+    register(client)
+    client.cookies.clear()
+    assert register(client).json()["detail"] == "Konto z tym adresem e-mail już istnieje."
+    r = client.post("/api/auth/register", json={"name": "A", "email": "zly", "password": "dlugie-haslo"}, headers=H)
+    assert r.status_code == 422 and r.json()["detail"] == "Podaj poprawny adres e-mail."
+    r = client.post("/api/auth/register", json={"name": "A", "email": "a@b.pl", "password": "krotkie"}, headers=H)
+    assert r.json()["detail"] == "Hasło musi mieć od 8 do 128 znaków."
+
+
+def test_login_logout_flow(client):
+    register(client)
+    client.post("/api/auth/logout", headers=H)
+    assert client.get("/api/auth/me").status_code == 401
+    bad = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "zle-haslo"}, headers=H)
+    assert bad.status_code == 401 and bad.json()["detail"] == "Nieprawidłowy e-mail lub hasło."
+    ok = client.post("/api/auth/login", json={"email": "SANDRA@example.com", "password": "dlugie-haslo"}, headers=H)
+    assert ok.status_code == 200 and client.get("/api/auth/me").status_code == 200
+
+
+def test_login_is_rate_limited(client):
+    register(client)
+    client.cookies.clear()
+    for _ in range(5):
+        client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "zle-haslo"}, headers=H)
+    r = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "dlugie-haslo"}, headers=H)
+    assert r.status_code == 429
+
+
+def test_library_requires_login(client):
+    assert client.get("/api/library").status_code == 401
+    assert client.put("/api/library", json={"tracks": [], "playlists": [], "revision": 0}, headers=H).status_code == 401
+
+
+def test_library_save_load_and_conflict(client):
+    register(client)
+    assert client.get("/api/library").json() == {"tracks": [], "playlists": [], "revision": 0}
+    data = sample_library()
+    assert client.put("/api/library", json={**data, "revision": 0}, headers=H).json() == {"revision": 1}
+    got = client.get("/api/library").json()
+    assert got["revision"] == 1 and got["playlists"][0]["startsAt"] == "22:00"
+    stale = client.put("/api/library", json={**data, "revision": 0}, headers=H)
+    assert stale.status_code == 409 and stale.json()["library"]["revision"] == 1
+
+
+def test_register_can_bring_local_library(client):
+    r = register(client, library=sample_library())
+    assert r.status_code == 201
+    assert client.get("/api/library").json()["revision"] == 1
+
+
+def test_invalid_library_is_rejected(client):
+    register(client)
+    data = sample_library()
+    data["tracks"][0]["duration"] = -1
+    assert client.put("/api/library", json={**data, "revision": 0}, headers=H).status_code == 422
+
+
+def test_password_change_logs_out_other_devices(tmp_path):
+    app = create_app(tmp_path / "test.db")
+    with TestClient(app) as laptop, TestClient(app) as phone:
+        register(laptop)
+        phone.post("/api/auth/login", json={"email": "sandra@example.com", "password": "dlugie-haslo"}, headers=H)
+        wrong = laptop.post("/api/auth/password", json={"current_password": "x", "new_password": "nowe-haslo-1"}, headers=H)
+        assert wrong.status_code == 400
+        ok = laptop.post("/api/auth/password", json={"current_password": "dlugie-haslo", "new_password": "nowe-haslo-1"}, headers=H)
+        assert ok.status_code == 204
+        assert laptop.get("/api/auth/me").status_code == 200
+        assert phone.get("/api/auth/me").status_code == 401
+
+
+def test_users_cannot_see_each_others_plans(tmp_path):
+    app = create_app(tmp_path / "test.db")
+    with TestClient(app) as anna, TestClient(app) as ola:
+        register(anna, "anna@example.com", library=sample_library())
+        register(ola, "ola@example.com")
+        assert ola.get("/api/library").json()["playlists"] == []

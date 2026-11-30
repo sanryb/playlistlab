@@ -1,15 +1,32 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { demoData, defaultProfile } from "./data";
 import type { AppData, Playlist, Track } from "./types";
 import { audioStore } from "./services/storage";
+import { api, ApiError, type ServerLibrary } from "./services/api";
+import { useAuth } from "./auth";
+
+/** Plany gościa (bez konta) — zapisywane w tej przeglądarce. */
 const KEY = "playlistlab-demo-v1";
-function initial(): AppData {
+/** Ile ms po ostatniej zmianie wysyłamy zapis na serwer. */
+const SAVE_DELAY = 800;
+const RETRY_DELAY = 5000;
+
+/**
+ * local   — plany gościa w przeglądarce,
+ * loading — wczytywanie planów z konta,
+ * saved / saving / error — stan zapisu na koncie.
+ */
+export type SyncState = "local" | "loading" | "saved" | "saving" | "error";
+
+function readLocal(): AppData {
   try {
     const saved = localStorage.getItem(KEY);
     if (saved) {
@@ -21,24 +38,183 @@ function initial(): AppData {
   }
   return demoData();
 }
+
+const snapshot = (d: AppData) =>
+  JSON.stringify({ tracks: d.tracks, playlists: d.playlists });
+
 function useAppStore() {
-  const [data, setData] = useState<AppData>(initial);
+  const auth = useAuth();
+  // Dane zawsze razem z właścicielem ("guest" albo id konta) — dzięki temu
+  // przy wylogowaniu plany z konta nigdy nie trafią do planów gościa i odwrotnie.
+  const [state, setState] = useState<{ owner: string; data: AppData }>(() => ({
+    owner: "guest",
+    data: readLocal(),
+  }));
+  const data = state.data;
+  const setData = useCallback((next: AppData | ((d: AppData) => AppData)) => {
+    setState((s) => ({
+      owner: s.owner,
+      data: typeof next === "function" ? next(s.data) : next,
+    }));
+  }, []);
   const [notice, setNotice] = useState("");
-  useEffect(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(data));
-    } catch {
-      setNotice(
-        "Brak miejsca na zapis metadanych. Zwolnij pamięć przeglądarki.",
-      );
+  const [syncState, setSyncState] = useState<SyncState>("local");
+  const owner =
+    auth.status === "user" && auth.user
+      ? auth.user.id
+      : auth.status === "guest"
+        ? "guest"
+        : null;
+  const onServer = auth.status === "user" && state.owner === owner;
+
+  // Stan synchronizacji z serwerem (refy, żeby nie wywoływać zbędnych renderów).
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const revision = useRef(0);
+  const lastSynced = useRef<string | null>(null);
+  const saving = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const { sessionExpired } = auth;
+
+  const loadServerLibrary = useCallback(
+    (userId: string, library: ServerLibrary) => {
+      const next = { tracks: library.tracks, playlists: library.playlists };
+      revision.current = library.revision;
+      lastSynced.current = snapshot(next);
+      setState({ owner: userId, data: next });
+    },
+    [],
+  );
+
+  const save = useCallback(async () => {
+    clearTimeout(timer.current);
+    if (saving.current || lastSynced.current === null) return;
+    const current = dataRef.current,
+      body = snapshot(current);
+    if (body === lastSynced.current) {
+      setSyncState("saved");
+      return;
     }
-  }, [data]);
+    saving.current = true;
+    setSyncState("saving");
+    try {
+      const result = await api.saveLibrary(current, revision.current);
+      revision.current = result.revision;
+      lastSynced.current = body;
+      setSyncState("saved");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        const latest = (e.data as { library?: ServerLibrary } | null)?.library;
+        if (latest)
+          setState((s) => {
+            revision.current = latest.revision;
+            lastSynced.current = snapshot(latest);
+            return {
+              owner: s.owner,
+              data: { tracks: latest.tracks, playlists: latest.playlists },
+            };
+          });
+        setSyncState("saved");
+        setNotice(e.message);
+      } else if (e instanceof ApiError && e.status === 401) {
+        setNotice(
+          "Sesja wygasła. Zaloguj się ponownie — niezapisane zmiany mogły przepaść.",
+        );
+        sessionExpired();
+      } else {
+        setSyncState("error");
+        if (e instanceof ApiError && e.status === 422)
+          setNotice("Serwer odrzucił zmiany: " + e.message);
+        timer.current = setTimeout(() => void save(), RETRY_DELAY);
+      }
+    } finally {
+      saving.current = false;
+    }
+    // Zmiany zrobione w trakcie wysyłania — zapisz je od razu.
+    if (
+      lastSynced.current !== null &&
+      snapshot(dataRef.current) !== lastSynced.current
+    ) {
+      timer.current = setTimeout(() => void save(), SAVE_DELAY);
+    }
+  }, [sessionExpired]);
+
+  // Zmiana konta: wczytaj plany z serwera albo wróć do planów z przeglądarki.
+  useEffect(() => {
+    if (auth.status === "checking") return;
+    clearTimeout(timer.current);
+    lastSynced.current = null;
+    if (auth.status === "guest") {
+      setState({ owner: "guest", data: readLocal() });
+      setSyncState("local");
+      return;
+    }
+    const userId = auth.user?.id;
+    if (!userId) return;
+    let active = true;
+    setSyncState("loading");
+    api
+      .getLibrary()
+      .then((library) => {
+        if (!active) return;
+        loadServerLibrary(userId, library);
+        setSyncState("saved");
+      })
+      .catch((e: unknown) => {
+        if (!active) return;
+        if (e instanceof ApiError && e.status === 401) sessionExpired();
+        else {
+          setSyncState("error");
+          setNotice(
+            e instanceof ApiError
+              ? e.message
+              : "Nie udało się wczytać planów z konta.",
+          );
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [auth.status, auth.user?.id, loadServerLibrary, sessionExpired]);
+
+  // Zapis: gość → localStorage od razu; konto → serwer po krótkiej przerwie w edycji.
+  useEffect(() => {
+    if (owner === "guest" && state.owner === "guest") {
+      try {
+        localStorage.setItem(KEY, JSON.stringify(data));
+      } catch {
+        setNotice(
+          "Brak miejsca na zapis metadanych. Zwolnij pamięć przeglądarki.",
+        );
+      }
+      return;
+    }
+    if (!onServer || lastSynced.current === null || saving.current) return;
+    if (snapshot(data) === lastSynced.current) return;
+    setSyncState("saving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void save(), SAVE_DELAY);
+  }, [data, owner, state.owner, onServer, save]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Ostrzeżenie przed zamknięciem karty, gdy zmiany nie dotarły jeszcze na serwer.
+  useEffect(() => {
+    if (syncState !== "saving" && syncState !== "error") return;
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [syncState]);
+
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(""), 5500);
-    return () => clearTimeout(timer);
+    const t = setTimeout(() => setNotice(""), 5500);
+    return () => clearTimeout(t);
   }, [notice]);
+
+  // Druga karta przeglądarki (tylko plany gościa).
   useEffect(() => {
+    if (auth.status !== "guest") return;
     const handler = (e: StorageEvent) => {
       if (e.key !== KEY || !e.newValue) return;
       try {
@@ -53,7 +229,7 @@ function useAppStore() {
     };
     window.addEventListener("storage", handler);
     return () => window.removeEventListener("storage", handler);
-  }, []);
+  }, [auth.status]);
   const updateTrack = (id: string, patch: Partial<Track>) =>
     setData((d) => ({
       ...d,
@@ -136,6 +312,10 @@ function useAppStore() {
     ...data,
     notice,
     notify: setNotice,
+    syncState,
+    retrySave: save,
+    /** Plany gościa z tej przeglądarki — do przeniesienia na nowe konto. */
+    localData: readLocal,
     updateTrack,
     addTracksToPlaylist,
     importPlan,
