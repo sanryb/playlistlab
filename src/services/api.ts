@@ -10,6 +10,14 @@ export type User = {
   created_at: string;
 };
 export type ServerLibrary = AppData & { revision: number };
+export type AnalysisResult = {
+  duration: number;
+  bpm: number;
+  energy: number;
+  key: string;
+  key_confidence: number;
+  analyzed_seconds: number;
+};
 
 export class ApiError extends Error {
   status: number;
@@ -36,7 +44,10 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       credentials: "include",
       headers: {
-        "Content-Type": "application/json",
+        // Przy wysyłaniu pliku (FormData) przeglądarka sama ustawia nagłówek multipart.
+        ...(init.body instanceof FormData
+          ? {}
+          : { "Content-Type": "application/json" }),
         // Wymagany przez backend przy zmianach danych (ochrona przed CSRF).
         "X-PlaylistLab": "1",
         ...init.headers,
@@ -91,6 +102,15 @@ export const api = {
       json({ current_password: currentPassword, new_password: newPassword }),
     ),
   getLibrary: () => request<ServerLibrary>("/library"),
+  analysisStatus: () =>
+    request<{ available: boolean; librosa_version: string | null }>(
+      "/analyze/status",
+    ),
+  analyze: (file: File) => {
+    const body = new FormData();
+    body.append("file", file);
+    return request<AnalysisResult>("/analyze", { method: "POST", body });
+  },
   saveLibrary: (data: AppData, revision: number) =>
     request<{ revision: number }>("/library", {
       method: "PUT",

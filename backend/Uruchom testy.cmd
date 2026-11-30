@@ -8,5 +8,7 @@ if not exist ".venv\Scripts\python.exe" (
   exit /b 1
 )
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements-dev.txt
-".venv\Scripts\python.exe" -m pytest -v
+rem Wynik trafia tez do pliku test-results.txt (latwo go komus pokazac).
+".venv\Scripts\python.exe" -m pytest -v -rs > test-results.txt 2>&1
+type test-results.txt
 pause

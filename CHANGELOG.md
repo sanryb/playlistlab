@@ -1,5 +1,13 @@
 # Historia zmian
 
+## 0.5.0 — analiza nagrań biblioteką librosa
+
+- Backend: `POST /api/analyze` wykrywa tempo (BPM), energię (0–100) i tonację nagrania (librosa 1.x); `GET /api/analyze/status`. Plik jest usuwany zaraz po analizie, najwyżej dwie analizy naraz.
+- librosa jest opcjonalna (`requirements-audio.txt`): skrypt startowy próbuje ją zainstalować, a bez niej backend działa dalej.
+- Frontend: automatyczna analiza w tle po dodaniu plików MP3/WAV (wskaźnik „analiza nagrania…” przy utworze), przyciski „Wykryj” w oknie „BPM i energia utworów”, zapis tonacji przy utworze.
+- Uczciwe komunikaty o prywatności: przy analizie nagranie trafia na chwilę do serwera PlaylistLab.
+- `backend/Uruchom testy.cmd` zapisuje wynik także do `test-results.txt`.
+
 ## 0.4.0 — backend: konta i zapis planów na serwerze
 
 - Backend w **FastAPI + SQLite** (`backend/`): rejestracja, logowanie, wylogowanie, zmiana hasła, zapis i odczyt planów z kontrolą wersji.

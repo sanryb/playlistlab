@@ -1,0 +1,2 @@
+# Analiza nagrań (BPM, energia, tonacja). Opcjonalne — bez tego backend działa, ale bez analizy.
+librosa>=1.0

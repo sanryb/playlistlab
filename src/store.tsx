@@ -235,6 +235,50 @@ function useAppStore() {
       ...d,
       tracks: d.tracks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
     }));
+  // Analiza nagrań w tle (librosa na serwerze): kolejka, po jednym pliku naraz.
+  const analysisQueue = useRef<{ id: string; file: File }[]>([]);
+  const analyzing = useRef(false);
+  const analyzeInBackground = (items: { id: string; file: File }[]) => {
+    if (!items.length) return;
+    analysisQueue.current.push(...items);
+    items.forEach(({ id }) => updateTrack(id, { status: "pending" }));
+    if (analyzing.current) return;
+    analyzing.current = true;
+    void (async () => {
+      let done = 0;
+      const problems: string[] = [];
+      while (analysisQueue.current.length) {
+        const { id, file } = analysisQueue.current.shift()!;
+        try {
+          const result = await api.analyze(file);
+          updateTrack(id, {
+            bpm: result.bpm,
+            manualBpm: undefined,
+            energy: result.energy,
+            key: result.key,
+            status: "ready",
+          });
+          done++;
+        } catch (e) {
+          updateTrack(id, { status: "ready" });
+          problems.push(
+            file.name +
+              ": " +
+              (e instanceof Error ? e.message : "analiza nie powiodła się"),
+          );
+        }
+      }
+      analyzing.current = false;
+      setNotice(
+        problems.length
+          ? (done ? `Przeanalizowano ${done}. ` : "") +
+              "Nie udało się: " +
+              problems.join(" · ") +
+              " Możesz wpisać BPM i energię ręcznie."
+          : `Wykryto BPM, energię i tonację (${done} ${done === 1 ? "nagranie" : "nagrań"}).`,
+      );
+    })();
+  };
   const deleteTrack = async (id: string) => {
     await audioStore.remove(id);
     setData((d) => ({
@@ -317,6 +361,7 @@ function useAppStore() {
     /** Plany gościa z tej przeglądarki — do przeniesienia na nowe konto. */
     localData: readLocal,
     updateTrack,
+    analyzeInBackground,
     addTracksToPlaylist,
     importPlan,
     deleteTrack,

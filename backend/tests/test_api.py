@@ -124,3 +124,33 @@ def test_users_cannot_see_each_others_plans(tmp_path):
         register(anna, "anna@example.com", library=sample_library())
         register(ola, "ola@example.com")
         assert ola.get("/api/library").json()["playlists"] == []
+
+
+# ---------- analiza nagrań ----------
+
+
+def test_analysis_status_and_upload(client, monkeypatch, tmp_path):
+    from app import analysis
+    from app.routes import analysis as route
+
+    route._version.clear()
+    monkeypatch.setattr(analysis, "librosa_version", lambda: None)
+    assert client.get("/api/analyze/status").json() == {"available": False, "librosa_version": None}
+    r = client.post("/api/analyze", files={"file": ("a.mp3", b"ID3xxxx", "audio/mpeg")}, headers=H)
+    assert r.status_code == 503 and "librosa" in r.json()["detail"]
+
+    route._version.clear()
+    monkeypatch.setattr(analysis, "librosa_version", lambda: "1.0.0")
+    seen = {}
+
+    def fake(path):
+        seen["path"] = path
+        return {"duration": 200.0, "bpm": 124.0, "energy": 71, "key": "a-moll", "key_confidence": 0.6, "analyzed_seconds": 180.0}
+
+    monkeypatch.setattr(analysis, "analyze_file", fake)
+    r = client.post("/api/analyze", files={"file": ("utwor.mp3", b"ID3" + b"x" * 1000, "audio/mpeg")}, headers=H)
+    assert r.status_code == 200 and r.json()["bpm"] == 124.0
+    import os
+    assert not os.path.exists(seen["path"])  # plik tymczasowy usunięty
+    assert client.post("/api/analyze", files={"file": ("x.txt", b"abc", "text/plain")}, headers=H).status_code == 415
+    assert client.post("/api/analyze", files={"file": ("a.mp3", b"abc", "audio/mpeg")}).status_code == 403

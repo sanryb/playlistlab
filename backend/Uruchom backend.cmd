@@ -23,7 +23,7 @@ if errorlevel 1 (
 
 :install
 rem Biblioteki instalujemy tylko przy pierwszym uruchomieniu albo po zmianie requirements.txt.
-fc /b requirements.txt .venv\requirements.installed >nul 2>nul && goto run
+fc /b requirements.txt .venv\requirements.installed >nul 2>nul && goto audio
 echo Instaluje biblioteki backendu (pierwsze uruchomienie, potrzebny internet)...
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements.txt
 if errorlevel 1 (
@@ -32,6 +32,21 @@ if errorlevel 1 (
   exit /b 1
 )
 copy /y requirements.txt .venv\requirements.installed >nul
+goto audio
+
+:audio
+rem Analiza nagran (librosa) jest opcjonalna - gdy instalacja sie nie uda, backend dziala bez niej.
+fc /b requirements-audio.txt .venv\audio.installed >nul 2>nul && goto run
+echo Instaluje biblioteke librosa do analizy BPM (pierwsze uruchomienie, moze potrwac kilka minut)...
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements-audio.txt
+if errorlevel 1 (
+  echo.
+  echo UWAGA: nie udalo sie zainstalowac librosa. Backend dziala, ale bez automatycznego wykrywania BPM.
+  echo Sprobuj ponownie pozniej albo zainstaluj recznie: .venv\Scripts\python -m pip install -r requirements-audio.txt
+  echo.
+  goto run
+)
+copy /y requirements-audio.txt .venv\audio.installed >nul
 
 :run
 echo.

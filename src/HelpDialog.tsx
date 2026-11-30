@@ -37,8 +37,14 @@ export function HelpDialog({ close }: { close: () => void }) {
       <div className="fl-help-note">
         <h3>Gdzie są moje dane?</h3>
         <p>
-          Plany zapisują się w tej przeglądarce. Pliki muzyczne nie są nigdzie
-          wysyłane — odsłuch działa tylko w bieżącej sesji.
+          Bez konta plany zapisują się w tej przeglądarce, a z kontem — na
+          serwerze PlaylistLab. Pliki muzyczne nie są nigdzie przechowywane:
+          odsłuch działa tylko w bieżącej sesji.
+        </p>
+        <p>
+          Przy automatycznym wykrywaniu BPM, energii i tonacji nagranie trafia
+          na chwilę do serwera PlaylistLab (analiza biblioteką librosa) i jest
+          usuwane zaraz po analizie.
         </p>
         <p>
           Wyczyszczenie danych przeglądarki usuwa plany, dlatego warto co jakiś

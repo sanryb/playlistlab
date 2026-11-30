@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from . import db
 from .accounts import LoginLimiter
 from .errors import ServiceError
-from .routes import auth, library
+from .routes import analysis, auth, library
 
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "playlistlab.db"
 
@@ -73,4 +73,5 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     app.include_router(auth.router)
     app.include_router(library.router)
+    app.include_router(analysis.router)
     return app

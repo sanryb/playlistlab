@@ -144,14 +144,14 @@ export function WelcomePage() {
             <span aria-hidden="true">⤓</span>
             <h2>Twoje dane u Ciebie</h2>
             <p>
-              Zapis w przeglądarce oraz eksport do JSON i CSV — bez przesyłania
-              nagrań.
+              Eksport do JSON i CSV. Nagrania nie są przechowywane — także przy
+              wykrywaniu BPM plik jest usuwany zaraz po analizie.
             </p>
           </article>
         </section>
       </main>
       <footer className="entry-footer">
-        PlaylistLab · Playlisty i audycje bez przesyłania muzyki do chmury.
+        PlaylistLab · Playlisty i audycje radiowe.
       </footer>
     </div>
   );

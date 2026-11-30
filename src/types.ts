@@ -14,6 +14,8 @@ export type Track = {
   error?: string;
   embedding?: number[];
   kind?: "song" | "talk" | "jingle" | "ad" | "break";
+  /** Tonacja wykryta przez analizę (np. "a-moll"). */
+  key?: string;
   note?: string;
 };
 export type EnergyProfile = {

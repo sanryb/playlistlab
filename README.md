@@ -2,13 +2,14 @@
 
 Aplikacja webowa do układania **playlist** i **audycji radiowych**. Dodajesz pozycje (tytuł i czas), ustawiasz kolejność, a aplikacja liczy czas, godziny emisji i przebieg energii. Muzyka nie jest nigdzie wysyłana: plany zapisują się w przeglądarce, a pliki MP3/WAV służą tylko do odsłuchu w bieżącej sesji.
 
-Projekt studencki. Frontend: **React 19 + TypeScript + Vite**, zwykły CSS. Backend: **Python + FastAPI + SQLite** — konta użytkowników i zapis planów na serwerze.
+Projekt studencki. Frontend: **React 19 + TypeScript + Vite**, zwykły CSS. Backend: **Python + FastAPI + SQLite** — konta użytkowników i zapis planów na serwerze, a biblioteka **librosa** wykrywa BPM, energię i tonację nagrań.
 
 ## Uruchomienie
 
 **Windows, bez terminala:** dwukrotnie kliknij `Uruchom aplikacje.cmd`. Aplikacja otworzy się pod adresem http://127.0.0.1:5175/, a w osobnym oknie wystartuje backend (http://127.0.0.1:8000).
 
 - Przy pierwszym uruchomieniu backend tworzy środowisko Pythona (`backend/.venv`) i instaluje biblioteki — potrzebny jest **Python 3.10+** i internet. Kolejne uruchomienia są szybkie.
+- Następnie próbuje zainstalować **librosa** (analiza nagrań, kilka minut). Jeśli się nie uda, backend działa dalej, tylko bez automatycznego wykrywania BPM.
 - Bez Pythona aplikacja działa dalej w trybie **bez konta** (plany w przeglądarce).
 - Jeśli w folderze nie ma `node_modules`, skrypt podłączy biblioteki z sąsiedniego folderu `playlistlab-frontend` (łącze katalogów, bez kopiowania).
 
@@ -29,6 +30,7 @@ Backend osobno (w folderze `backend`):
 python -m venv .venv
 .venv\Scripts\activate           # Windows (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements-dev.txt
+pip install -r requirements-audio.txt   # opcjonalnie: librosa (analiza nagrań)
 uvicorn app.main:create_app --factory --port 8000
 pytest -v                         # testy logiki i API
 ```
@@ -46,6 +48,7 @@ Dokumentacja API (interaktywna, z możliwością wysyłania zapytań): http://12
 
 - **Konta:** rejestracja, logowanie, wylogowanie, zmiana hasła (wylogowuje pozostałe urządzenia). Przy rejestracji można przenieść na konto plany z przeglądarki.
 - **Zapis na koncie:** po zalogowaniu plany zapisują się na serwerze automatycznie, chwilę po ostatniej zmianie. Znacznik w widoku planu pokazuje stan („Zapisano na koncie”, „Zapisywanie…”, błąd z przyciskiem „Spróbuj ponownie”). Jeśli plany zmieniono w międzyczasie na innym urządzeniu, aplikacja wczytuje najnowszą wersję i informuje o tym.
+- **Wykrywanie BPM, energii i tonacji (librosa):** po dodaniu plików MP3/WAV analiza uruchamia się sama w tle. W oknie „BPM i energia utworów” przycisk „Wykryj” przy utworze (albo „Wykryj dla utworów z nagraniem”) wpisuje wyniki do formularza — można je poprawić przed zapisem. Tempo jest sprowadzane do zakresu 70–180 BPM (typowe pomyłki o połowę/dwukrotność), energia 0–100 łączy głośność, jasność brzmienia, gęstość uderzeń i tempo, a tonacja jest szacowana metodą Krumhansla (np. „a-moll”). Analizowane są maks. 3 minuty ze środka utworu.
 - **Bez konta** wszystko działa jak dotąd — plany są w tej przeglądarce i nie mieszają się z planami z konta.
 
 ## Struktura
@@ -83,10 +86,13 @@ backend/
   app/deps.py           zależności: połączenie z bazą, zalogowany użytkownik, ochrona CSRF
   app/accounts.py       konta, sesje, limit nieudanych logowań
   app/library.py        zapis i odczyt planów z kontrolą wersji
+  app/analysis.py       analiza nagrań (librosa): BPM, energia, tonacja
+  app/routes/analysis.py  /api/analyze — przyjęcie pliku, analiza, usunięcie pliku
   app/schemas.py        walidacja danych (Pydantic)
   app/security.py       hashowanie haseł (scrypt), tokeny sesji
   app/db.py             baza SQLite (plik backend/data/playlistlab.db)
-  tests/                test_core.py (logika), test_api.py (całe API przez HTTP)
+  tests/                test_core.py (logika), test_api.py (całe API przez HTTP),
+                        test_analysis.py (BPM/energia/tonacja; z librosa także na nagraniach testowych)
 ```
 
 ## API
@@ -100,6 +106,8 @@ backend/
 | POST | `/api/auth/password` | zmień hasło |
 | GET | `/api/library` | utwory i plany użytkownika z numerem wersji |
 | PUT | `/api/library` | zapisz utwory i plany (409, gdy wersja jest nieaktualna) |
+| GET | `/api/analyze/status` | czy analiza (librosa) jest dostępna |
+| POST | `/api/analyze` | wyślij nagranie (MP3/WAV/FLAC/OGG, do 200 MB) → BPM, energia, tonacja |
 | GET | `/api/health` | czy serwer działa |
 
 ## Bezpieczeństwo
@@ -110,11 +118,12 @@ backend/
 - Limit 5 nieudanych logowań na adres w ciągu 15 minut; ten sam komunikat dla złego hasła i nieistniejącego konta.
 - Zmiana hasła wylogowuje pozostałe urządzenia. Każdy widzi wyłącznie własne plany.
 - Wszystkie dane wejściowe walidowane (Pydantic), limit 5 MB na bibliotekę.
+- Analiza nagrań: plik jest zapisywany tymczasowo tylko na czas analizy i od razu usuwany; najwyżej dwie analizy naraz; limit 200 MB.
 
 Na serwerze w internecie: ustaw `PLAYLISTLAB_SECURE_COOKIES=1` (ciasteczka tylko przez HTTPS) i `PLAYLISTLAB_ORIGINS` na adres frontendu.
 
 ## Dane i prywatność
 
-Bez konta plany i ustawienia są w `localStorage` tej przeglądarki — wyczyszczenie danych przeglądarki je usuwa, warto pobierać kopię JSON. Z kontem plany są w bazie SQLite na serwerze (`backend/data/`). Zdjęcie profilowe i ustawienia wyglądu zostają zawsze na urządzeniu. Nowe pliki audio są tylko w pamięci bieżącej sesji. Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania; nazwy utworów w danych przykładowych są fikcyjne.
+Bez konta plany i ustawienia są w `localStorage` tej przeglądarki — wyczyszczenie danych przeglądarki je usuwa, warto pobierać kopię JSON. Z kontem plany są w bazie SQLite na serwerze (`backend/data/`). Zdjęcie profilowe i ustawienia wyglądu zostają zawsze na urządzeniu. Nagrania nie są nigdzie przechowywane; przy automatycznym wykrywaniu BPM plik trafia na chwilę do backendu i jest usuwany zaraz po analizie. Nowe pliki audio są tylko w pamięci bieżącej sesji. Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania; nazwy utworów w danych przykładowych są fikcyjne.
 
 Historia zmian: [CHANGELOG.md](CHANGELOG.md).

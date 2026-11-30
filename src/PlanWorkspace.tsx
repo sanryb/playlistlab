@@ -11,6 +11,7 @@ import {
   totalDuration,
 } from "./lib";
 import { audioStore, inspectAudio } from "./services/storage";
+import { checkAnalysis, useAnalysisAvailable } from "./analysis";
 import {
   kindNames,
   planCsv,
@@ -132,6 +133,7 @@ function SyncBadge() {
 
 /** Widok jednego planu (playlisty lub audycji) oraz biblioteki utworów. */
 export function Workspace() {
+  const analysisAvailable = useAnalysisAvailable();
   const store = useStore(),
     { id } = useParams(),
     location = useLocation(),
@@ -283,6 +285,7 @@ export function Workspace() {
     locked.current = true;
     const added: Track[] = [],
       errors: string[] = [],
+      toAnalyze: { id: string; file: File }[] = [],
       targetId = plan?.id;
     try {
       for (let i = 0; i < files.length; i++) {
@@ -294,6 +297,7 @@ export function Workspace() {
           const duration = await inspectAudio(file);
           const trackId = attachId || crypto.randomUUID();
           await audioStore.put(trackId, file);
+          toAnalyze.push({ id: trackId, file });
           if (attachId) {
             store.updateTrack(trackId, {
               filename: file.name,
@@ -324,12 +328,22 @@ export function Workspace() {
         }
       }
       if (added.length) store.addTracksToPlaylist(added, targetId);
+      // Jeśli backend ma librosę, BPM, energia i tonacja wykryją się same w tle.
+      const analyze = toAnalyze.filter(
+        ({ id }) =>
+          !attachId ||
+          (store.tracks.find((t) => t.id === id)?.kind ?? "song") === "song",
+      );
+      const analyzing = analyze.length > 0 && (await checkAnalysis());
+      if (analyzing) store.analyzeInBackground(analyze);
       store.notify(
         errors.length
           ? errors.join(" · ")
           : attachId
             ? "Plik podłączony do odsłuchu w tej sesji."
-            : "Dodano pozycje. Nagrania są dostępne tylko w tej sesji.",
+            : analyzing
+              ? "Dodano pozycje. Trwa wykrywanie BPM, energii i tonacji…"
+              : "Dodano pozycje. Nagrania są dostępne tylko w tej sesji.",
       );
       if (added.length || attachId) close();
     } finally {
@@ -494,6 +508,9 @@ export function Workspace() {
                   {t.artist ||
                     (t.kind && t.kind !== "song" ? "" : "Bez wykonawcy")}
                   {t.note ? " · " + t.note : ""}
+                  {t.status === "pending" && (
+                    <span className="ux-analyzing"> · analiza nagrania…</span>
+                  )}
                 </small>
               </button>
               {radio && inPlan && (
@@ -1073,7 +1090,9 @@ export function Workspace() {
                   Wybierz pliki z komputera
                 </Button>
                 <small>
-                  Bez wysyłania nagrań. Po odświeżeniu wskaż je ponownie.
+                  {analysisAvailable
+                    ? "BPM, energia i tonacja wykryją się same: nagranie trafia na chwilę do serwera PlaylistLab i jest od razu usuwane. Po odświeżeniu strony wskaż pliki ponownie, by je odsłuchać."
+                    : "Nagrania nie są nigdzie wysyłane. Po odświeżeniu strony wskaż je ponownie."}
                 </small>
               </section>
             </div>

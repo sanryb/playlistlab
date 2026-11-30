@@ -92,6 +92,7 @@ class Track(Model):
     error: ShortText | None = None
     kind: Literal["song", "talk", "jingle", "ad", "break"] | None = None
     note: LongText | None = None
+    key: Annotated[str, Field(max_length=20)] | None = None  # tonacja z analizy, np. "a-moll"
 
 
 class Playlist(Model):
@@ -131,6 +132,23 @@ class LibraryIn(LibraryData):
 
 class RevisionOut(Model):
     revision: int
+
+
+# ---------- Analiza dźwięku ----------
+
+
+class AnalysisStatus(Model):
+    available: bool
+    librosa_version: str | None
+
+
+class AnalysisOut(Model):
+    duration: float
+    bpm: float
+    energy: int
+    key: str
+    key_confidence: float
+    analyzed_seconds: float
 
 
 RegisterIn.model_rebuild()

@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Dialog } from "./components";
 import { useStore } from "./store";
 import type { Track } from "./types";
-import { bpmOf } from "./lib";
+import { bpmOf, fileProblem } from "./lib";
+import { useAnalysisAvailable } from "./analysis";
+import { api } from "./services/api";
+import { audioStore } from "./services/storage";
 import {
   isMusic,
   orderPlaylist,
@@ -72,8 +75,94 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
     ),
   );
   const [error, setError] = useState("");
+  // Wykrywanie przez librosę (backend). Wyniki trafiają do formularza — zapisuje je dopiero „Zapisz parametry”.
+  const available = useAnalysisAvailable();
+  const [keys, setKeys] = useState<Record<string, string>>(() =>
+    Object.fromEntries(tracks.filter((t) => t.key).map((t) => [t.id, t.key!])),
+  );
+  const [detecting, setDetecting] = useState<
+    Record<string, { busy: boolean; text: string; error?: boolean }>
+  >({});
+  const [withAudio, setWithAudio] = useState<string[] | null>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const pickFor = useRef<string | null>(null);
+  const anyBusy = Object.values(detecting).some((d) => d.busy);
+
+  async function detect(t: Track, chosen?: File) {
+    const file = chosen ?? (await audioStore.get(t.id).catch(() => undefined));
+    if (!file) {
+      // Brak nagrania w tej sesji — poproś o plik dla tego utworu.
+      pickFor.current = t.id;
+      filePicker.current?.click();
+      return;
+    }
+    setDetecting((d) => ({
+      ...d,
+      [t.id]: { busy: true, text: "Analiza nagrania…" },
+    }));
+    try {
+      const r = await api.analyze(file);
+      setValues((v) => ({
+        ...v,
+        [t.id]: { bpm: String(r.bpm), energy: String(r.energy) },
+      }));
+      setKeys((k) => ({ ...k, [t.id]: r.key }));
+      setDetecting((d) => ({
+        ...d,
+        [t.id]: {
+          busy: false,
+          text: `Wykryto: ${r.bpm} BPM · energia ${r.energy} · ${r.key}`,
+        },
+      }));
+      if (chosen) {
+        await audioStore.put(t.id, chosen);
+        store.updateTrack(t.id, {
+          filename: chosen.name,
+          size: chosen.size,
+          demo: false,
+        });
+      }
+    } catch (e) {
+      setDetecting((d) => ({
+        ...d,
+        [t.id]: {
+          busy: false,
+          error: true,
+          text: e instanceof Error ? e.message : "Analiza nie powiodła się.",
+        },
+      }));
+    }
+  }
+
+  async function detectAll() {
+    const ready: Track[] = [];
+    for (const t of tracks)
+      if (await audioStore.get(t.id).catch(() => undefined)) ready.push(t);
+    setWithAudio(ready.map((t) => t.id));
+    for (const t of ready) await detect(t);
+  }
+
   return (
     <Dialog title="BPM i energia utworów" onClose={close}>
+      <input
+        ref={filePicker}
+        type="file"
+        accept=".mp3,.wav,audio/mpeg,audio/wav"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          const t = tracks.find((x) => x.id === pickFor.current);
+          e.target.value = "";
+          if (!file || !t) return;
+          const problem = fileProblem(file);
+          if (problem)
+            setDetecting((d) => ({
+              ...d,
+              [t.id]: { busy: false, error: true, text: problem },
+            }));
+          else void detect(t, file);
+        }}
+      />
       <form
         className="energy-parameters"
         onSubmit={(e) => {
@@ -102,6 +191,7 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
               bpm,
               manualBpm: bpm ?? undefined,
               energy: v.energy.trim() ? Number(v.energy) : null,
+              key: keys[t.id] || undefined,
             });
           });
           close();
@@ -113,10 +203,60 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
           tempo utworu. Parametry zapisują się również w innych playlistach z
           tym utworem.
         </p>
+        {available && (
+          <div className="ux-detect-all">
+            <span>
+              <strong>Automatyczne wykrywanie</strong> — librosa analizuje
+              nagranie i podpowiada BPM, energię i tonację. Wyniki możesz
+              poprawić przed zapisem.
+            </span>
+            <button
+              type="button"
+              className="ux-tool"
+              disabled={anyBusy}
+              onClick={() => void detectAll()}
+            >
+              <span aria-hidden="true">♪</span>Wykryj dla utworów z nagraniem
+            </button>
+          </div>
+        )}
+        {withAudio && withAudio.length === 0 && (
+          <p className="ux-muted">
+            Żaden utwór nie ma podłączonego nagrania w tej sesji. Użyj „Wykryj”
+            przy utworze, aby wskazać plik MP3/WAV.
+          </p>
+        )}
+        {available === false && (
+          <p className="ux-muted">
+            Automatyczne wykrywanie BPM i energii działa, gdy uruchomiony jest
+            backend z biblioteką librosa.
+          </p>
+        )}
         <div className="energy-parameter-list">
           {tracks.map((t) => (
-            <div className="energy-parameter-row" key={t.id}>
-              <strong>{t.title}</strong>
+            <div
+              className={
+                "energy-parameter-row" + (available ? " with-detect" : "")
+              }
+              key={t.id}
+            >
+              <strong>
+                {t.title}
+                {keys[t.id] && (
+                  <small className="ux-key">Tonacja: {keys[t.id]}</small>
+                )}
+                {detecting[t.id] && (
+                  <small
+                    className={
+                      "ux-detect-status" +
+                      (detecting[t.id].error ? " is-error" : "")
+                    }
+                    role="status"
+                  >
+                    {detecting[t.id].text}
+                  </small>
+                )}
+              </strong>
               <label>
                 BPM
                 <input
@@ -151,6 +291,17 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
                   }
                 />
               </label>
+              {available && (
+                <button
+                  type="button"
+                  className="ux-detect"
+                  disabled={detecting[t.id]?.busy}
+                  onClick={() => void detect(t)}
+                  title="Wykryj BPM, energię i tonację z nagrania"
+                >
+                  {detecting[t.id]?.busy ? "…" : "♪ Wykryj"}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -160,7 +311,9 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
           </p>
         )}
         <div className="fl-modal-actions">
-          <Button type="submit">Zapisz parametry</Button>
+          <Button type="submit" disabled={anyBusy}>
+            Zapisz parametry
+          </Button>
           <Button secondary type="button" onClick={close}>
             Anuluj
           </Button>
