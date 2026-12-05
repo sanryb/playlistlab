@@ -2039,3 +2039,25 @@ details > div button.ux-menu-danger:hover {
 .fl-preview ~ .fl-toast {
   bottom: 110px;
 }
+.ux-player-volume {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.ux-player-volume .fl-icon {
+  font-size: 15px;
+}
+.ux-player-controls .ux-player-volume input[type="range"] {
+  flex: none;
+  width: 76px;
+  min-width: 0;
+}
+.ux-player .ux-player-controls {
+  flex: 1 1 360px;
+}
+@media (max-width: 760px) {
+  .ux-player-controls .ux-player-volume input[type="range"] {
+    display: none; /* na telefonie głośność z przycisków urządzenia */
+  }
+}

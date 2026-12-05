@@ -1,5 +1,10 @@
 # Historia zmian
 
+## 0.12.1 — głośność w odtwarzaczu
+
+- Suwak głośności i wyciszanie w odtwarzaczu (zapamiętywane; na telefonie głośność z przycisków urządzenia).
+- Poprawka: przejście między utworami w karcie w tle mogło zostawić następny utwór wyciszony — wyciszanie liczy teraz zegar zamiast animacji ekranu.
+
 ## 0.12.0 — płynne przejścia między utworami
 
 - Nowy odtwarzacz (`src/Player.tsx`) z własnymi przyciskami: odtwarzanie/pauza, pasek pozycji, czas, ⏮ ⏭.

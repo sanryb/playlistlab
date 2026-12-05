@@ -8,6 +8,17 @@ import { fadeGains, fadeLength } from "./crossfade";
 /** Dostępne długości przejścia (sekundy); 0 = bez przejścia. */
 export const FADE_OPTIONS = [0, 3, 6, 10] as const;
 const FADE_KEY = "playlistlab-crossfade";
+const VOLUME_KEY = "playlistlab-volume";
+
+function readVolume(): number {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEY);
+    const v = raw === null ? 1 : Number(raw);
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  } catch {
+    return 1;
+  }
+}
 
 export function readFade(): number {
   try {
@@ -80,17 +91,22 @@ export function Player({
   const [time, setTime] = useState({ at: 0, length: 0 });
   const [fade, setFade] = useState(readFade);
   const [mixing, setMixing] = useState(false);
+  const [volume, setVolume] = useState(readVolume);
+  const [muted, setMuted] = useState(false);
+  /** Głośność ustawiona przez użytkownika (0–1) — przejście ją tylko mnoży. */
+  const level = useRef(1);
+  level.current = muted ? 0 : volume;
   // Aktualne wartości dla pętli odtwarzania (bez ponownego uruchamiania efektów).
   const live = useRef({ fade, nextId, onAdvance, onFinished });
   live.current = { fade, nextId, onAdvance, onFinished };
 
   const stopFade = () => {
-    cancelAnimationFrame(frame.current);
+    clearInterval(frame.current);
     crossing.current = false;
     setMixing(false);
     dispose(leaving.current);
     leaving.current = null;
-    if (current.current) current.current.audio.volume = 1;
+    if (current.current) current.current.audio.volume = level.current;
   };
 
   function attachEvents(deck: Deck) {
@@ -129,14 +145,15 @@ export function Player({
     pre.audio.volume = 0;
     void pre.audio.play().catch(() => {});
     const started = performance.now();
-    const step = (now: number) => {
-      const g = fadeGains((now - started) / (length * 1000));
-      if (leaving.current) leaving.current.audio.volume = g.out;
-      pre.audio.volume = g.in;
-      if (g.in < 1) frame.current = requestAnimationFrame(step);
-      else stopFade();
+    // Zegar zamiast requestAnimationFrame: działa też, gdy karta jest w tle.
+    const step = () => {
+      const g = fadeGains((performance.now() - started) / (length * 1000));
+      if (leaving.current) leaving.current.audio.volume = g.out * level.current;
+      pre.audio.volume = g.in * level.current;
+      if (g.in >= 1) stopFade();
     };
-    frame.current = requestAnimationFrame(step);
+    frame.current = window.setInterval(step, 40);
+    step();
     adopted.current = pre.id;
     live.current.onAdvance(pre.id);
   }
@@ -159,6 +176,7 @@ export function Player({
       setHasFile(!!deck);
       if (!deck) return;
       current.current = deck;
+      deck.audio.volume = level.current;
       attachEvents(deck);
       void deck.audio.play().catch(() => setPlaying(false));
     });
@@ -184,10 +202,16 @@ export function Player({
     };
   }, [nextId, fade]);
 
+  // Zmiana głośności (poza przejściem — wtedy uwzględnia ją pętla przejścia).
+  useEffect(() => {
+    if (!crossing.current && current.current)
+      current.current.audio.volume = muted ? 0 : volume;
+  }, [volume, muted]);
+
   // Sprzątanie po zamknięciu odtwarzacza.
   useEffect(
     () => () => {
-      cancelAnimationFrame(frame.current);
+      clearInterval(frame.current);
       [current, leaving, upcoming].forEach((d) => {
         dispose(d.current);
         d.current = null;
@@ -205,6 +229,15 @@ export function Player({
     } else {
       a.pause();
       leaving.current?.audio.pause();
+    }
+  };
+  const chooseVolume = (value: number) => {
+    setVolume(value);
+    setMuted(false);
+    try {
+      localStorage.setItem(VOLUME_KEY, String(value));
+    } catch {
+      /* bez zapisu */
     }
   };
   const chooseFade = (value: number) => {
@@ -281,6 +314,27 @@ export function Player({
             }}
           />
           <span className="ux-player-time">{formatTime(time.length)}</span>
+          <span className="ux-player-volume">
+            <button
+              className="fl-icon"
+              aria-label={muted || volume === 0 ? "Włącz dźwięk" : "Wycisz"}
+              title={muted || volume === 0 ? "Włącz dźwięk" : "Wycisz"}
+              onClick={() =>
+                volume === 0 ? chooseVolume(0.8) : setMuted((m) => !m)
+              }
+            >
+              {muted || volume === 0 ? "🔇\uFE0E" : volume < 0.5 ? "🔉\uFE0E" : "🔊\uFE0E"}
+            </button>
+            <input
+              type="range"
+              aria-label="Głośność"
+              min={0}
+              max={1}
+              step={0.01}
+              value={muted ? 0 : volume}
+              onChange={(e) => chooseVolume(Number(e.target.value))}
+            />
+          </span>
         </div>
       )}
       {inQueue && (
