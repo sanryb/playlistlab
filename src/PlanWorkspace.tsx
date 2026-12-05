@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, Dialog } from "./components";
+import { Button, ConfirmDialog, Dialog } from "./components";
 import { useStore } from "./store";
 import {
   download,
@@ -158,6 +158,11 @@ export function Workspace() {
     ids: string[];
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [asking, setAsking] = useState<
+    | { kind: "remove" | "forget"; track: Track }
+    | { kind: "plan" }
+    | null
+  >(null);
   const importRef = useRef<HTMLInputElement>(null),
     audioRef = useRef<HTMLInputElement>(null),
     attachmentRef = useRef<HTMLInputElement>(null),
@@ -173,6 +178,7 @@ export function Workspace() {
     setQuery("");
     setUndo(null);
     setPreviewId("");
+    setAsking(null);
   }, [location.pathname]);
   const tracks = plan ? store.playlistTracks(plan) : [];
   const total = totalDuration(tracks),
@@ -570,8 +576,32 @@ export function Workspace() {
                     >
                       Odsłuchaj lokalnie
                     </button>
-                    {inPlan && (
-                      <button onClick={() => remove(t.id)}>Usuń z planu</button>
+                    {inPlan ? (
+                      <button
+                        className="ux-menu-danger"
+                        onClick={(e) => {
+                          e.currentTarget
+                            .closest("details")
+                            ?.removeAttribute("open");
+                          setAsking({ kind: "remove", track: t });
+                        }}
+                      >
+                        Usuń z planu…
+                      </button>
+                    ) : (
+                      library && (
+                        <button
+                          className="ux-menu-danger"
+                          onClick={(e) => {
+                            e.currentTarget
+                              .closest("details")
+                              ?.removeAttribute("open");
+                            setAsking({ kind: "forget", track: t });
+                          }}
+                        >
+                          Usuń z biblioteki…
+                        </button>
+                      )
                     )}
                   </div>
                 </details>
@@ -777,6 +807,12 @@ export function Workspace() {
                       <button onClick={() => setModal("help")}>
                         Pomoc i prywatność
                       </button>
+                      <button
+                        className="ux-menu-danger"
+                        onClick={() => setAsking({ kind: "plan" })}
+                      >
+                        {radio ? "Usuń audycję…" : "Usuń playlistę…"}
+                      </button>
                     </div>
                   </details>
                 </div>
@@ -921,7 +957,7 @@ export function Workspace() {
               )}
               {undo?.playlistId === plan.id && (
                 <div className="fl-undo" role="status">
-                  Usunięto pozycję.{" "}
+                  Usunięto z planu.{" "}
                   <button
                     className="fl-text"
                     onClick={() => {
@@ -937,6 +973,68 @@ export function Workspace() {
           </>
         )}
       </main>
+      {asking?.kind === "remove" && plan && (
+        <ConfirmDialog
+          title={radio ? "Usunąć pozycję z audycji?" : "Usunąć utwór z playlisty?"}
+          confirmLabel="Usuń z planu"
+          onConfirm={() => remove(asking.track.id)}
+          onClose={() => setAsking(null)}
+        >
+          <p>
+            „{asking.track.title}” zniknie z planu „{plan.title}”. Zostanie w
+            bibliotece, więc możesz go dodać ponownie.
+          </p>
+        </ConfirmDialog>
+      )}
+      {asking?.kind === "forget" &&
+        (() => {
+          const track = asking.track;
+          const usedIn = store.playlists.filter((p) =>
+            p.trackIds.includes(track.id),
+          );
+          return (
+            <ConfirmDialog
+              title="Usunąć z biblioteki?"
+              confirmLabel="Usuń na zawsze"
+              onConfirm={() => {
+                void store.deleteTrack(track.id);
+                store.notify("Usunięto „" + track.title + "” z biblioteki.");
+              }}
+              onClose={() => setAsking(null)}
+            >
+              <p>
+                „{track.title}” zniknie z biblioteki
+                {usedIn.length
+                  ? " i z " +
+                    (usedIn.length === 1 ? "planu" : "planów") +
+                    ": " +
+                    usedIn.map((p) => "„" + p.title + "”").join(", ")
+                  : ""}
+                . Dołączone nagranie też zostanie usunięte.
+              </p>
+              <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
+            </ConfirmDialog>
+          );
+        })()}
+      {asking?.kind === "plan" && plan && (
+        <ConfirmDialog
+          title={radio ? "Usunąć audycję?" : "Usunąć playlistę?"}
+          confirmLabel={radio ? "Usuń audycję" : "Usuń playlistę"}
+          onConfirm={() => {
+            const title = plan.title;
+            store.deletePlaylist(plan.id);
+            navigate("/playlists");
+            store.notify("Usunięto „" + title + "”.");
+          }}
+          onClose={() => setAsking(null)}
+        >
+          <p>
+            „{plan.title}” zostanie usunięta razem z
+            kolejnością i ustawieniami. Utwory zostaną w bibliotece.
+          </p>
+          <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
+        </ConfirmDialog>
+      )}
       {preview && (
         <LocalPreview
           track={preview}

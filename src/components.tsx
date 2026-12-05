@@ -54,7 +54,7 @@ export function Dialog({
       );
     (
       panel?.querySelector<HTMLElement>(
-        '[autofocus],input:not([type="checkbox"]):not([type="radio"]),textarea',
+        '[data-autofocus],[autofocus],input:not([type="checkbox"]):not([type="radio"]),textarea',
       ) || focusable()[0]
     )?.focus();
     const handle = (e: KeyboardEvent) => {
@@ -107,5 +107,41 @@ export function Dialog({
         {children}
       </div>
     </div>
+  );
+}
+
+/** Okno „czy na pewno?” przed nieodwracalną albo uciążliwą zmianą. */
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  confirmLabel: string;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <div className="ux-confirm">{children}</div>
+      <div className="fl-modal-actions">
+        <button
+          type="button"
+          className="button ux-danger-btn"
+          onClick={() => {
+            onConfirm();
+            onClose();
+          }}
+        >
+          {confirmLabel}
+        </button>
+        <Button secondary type="button" onClick={onClose} data-autofocus>
+          Anuluj
+        </Button>
+      </div>
+    </Dialog>
   );
 }

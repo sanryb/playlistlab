@@ -5,6 +5,8 @@ import { formatTime, positionsLabel, totalDuration } from "./lib";
 import { MusicArtwork } from "./MusicArtwork";
 import { isMusic, validMetric } from "./playlistOrdering";
 import { usePreferences } from "./preferences";
+import { ConfirmDialog } from "./components";
+import type { Playlist } from "./types";
 
 const TIP_KEY = "playlistlab-home-tip-hidden";
 const readTipHidden = () => {
@@ -31,6 +33,7 @@ export function PlaylistHome() {
   const { preferences } = usePreferences();
   const [filter, setFilter] = useState<"all" | "radio" | "playlist">("all");
   const [tipHidden, setTipHidden] = useState(readTipHidden);
+  const [doomed, setDoomed] = useState<Playlist | null>(null);
   const sorted = [...store.playlists].sort((a, b) =>
     (b.updated || "").localeCompare(a.updated || ""),
   );
@@ -129,10 +132,10 @@ export function PlaylistHome() {
             : null;
           const when = edited(plan.updated);
           return (
+            <div className="playlist-home-item" key={plan.id}>
             <Link
               to={"/playlist/" + plan.id}
               className="playlist-home-card"
-              key={plan.id}
             >
               <span className="playlist-card-art">
                 <MusicArtwork seed={plan.title} />
@@ -173,6 +176,29 @@ export function PlaylistHome() {
                 )
               )}
             </Link>
+              <button
+                type="button"
+                className="playlist-card-delete"
+                aria-label={
+                  (plan.mode === "radio" ? "Usuń audycję „" : "Usuń playlistę „") +
+                  plan.title +
+                  "”"
+                }
+                title={plan.mode === "radio" ? "Usuń audycję" : "Usuń playlistę"}
+                onClick={() => setDoomed(plan)}
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                  <path
+                    d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
           );
         })}
       </section>
@@ -199,6 +225,35 @@ export function PlaylistHome() {
             →
           </Link>
         </div>
+      )}
+      {store.notice && (
+        <div className="fl-toast" role="status">
+          {store.notice}
+          <button
+            className="fl-icon"
+            aria-label="Zamknij komunikat"
+            onClick={() => store.notify("")}
+          >
+            ×
+          </button>
+        </div>
+      )}
+      {doomed && (
+        <ConfirmDialog
+          title={doomed.mode === "radio" ? "Usunąć audycję?" : "Usunąć playlistę?"}
+          confirmLabel={doomed.mode === "radio" ? "Usuń audycję" : "Usuń playlistę"}
+          onConfirm={() => {
+            store.deletePlaylist(doomed.id);
+            store.notify("Usunięto „" + doomed.title + "”.");
+          }}
+          onClose={() => setDoomed(null)}
+        >
+          <p>
+            „{doomed.title}” zostanie usunięta razem z kolejnością i
+            ustawieniami. Utwory zostaną w bibliotece.
+          </p>
+          <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
+        </ConfirmDialog>
       )}
     </main>
   );
