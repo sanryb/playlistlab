@@ -3,7 +3,13 @@ import type { Track } from "./types";
 import { Button } from "./components";
 import { audioStore } from "./services/storage";
 import { formatTime } from "./lib";
-import { fadeGains, fadeLength } from "./crossfade";
+import { fadeLength } from "./crossfade";
+import {
+  BASS_CUT_DB,
+  crossfadeCurves,
+  measureLevels,
+  type TrackLevels,
+} from "./audioMix";
 
 /** Dostępne długości przejścia (sekundy); 0 = bez przejścia. */
 export const FADE_OPTIONS = [0, 3, 6, 10] as const;
@@ -29,19 +35,86 @@ export function readFade(): number {
   }
 }
 
-type Deck = { id: string; audio: HTMLAudioElement; url: string };
+// ---- Silnik dźwięku (Web Audio): plik → filtr basu → głośność utworu → głośność ogólna ----
+let sharedContext: AudioContext | null = null;
+function audioContext() {
+  if (!sharedContext) sharedContext = new AudioContext();
+  if (sharedContext.state === "suspended") void sharedContext.resume();
+  return sharedContext;
+}
+/** Pomiary nagrań w tej sesji (start/koniec muzyki, wyrównanie głośności). */
+const levelsCache = new Map<string, TrackLevels>();
+const pending = new Map<string, Promise<TrackLevels | null>>();
+function measure(id: string, file: File): Promise<TrackLevels | null> {
+  const known = levelsCache.get(id);
+  if (known) return Promise.resolve(known);
+  if (!pending.has(id))
+    pending.set(
+      id,
+      file
+        .arrayBuffer()
+        .then((data) => audioContext().decodeAudioData(data))
+        .then((buffer) => {
+          const channels = Array.from(
+            { length: Math.min(2, buffer.numberOfChannels) },
+            (_, i) => buffer.getChannelData(i),
+          );
+          const levels = measureLevels(channels, buffer.sampleRate);
+          levelsCache.set(id, levels);
+          return levels;
+        })
+        .catch(() => null)
+        .finally(() => pending.delete(id)),
+    );
+  return pending.get(id)!;
+}
 
-async function openDeck(id: string): Promise<Deck | null> {
+type Deck = {
+  id: string;
+  audio: HTMLAudioElement;
+  url: string;
+  source: MediaElementAudioSourceNode;
+  bass: BiquadFilterNode;
+  gain: GainNode;
+  levels: TrackLevels | null;
+};
+
+async function openDeck(id: string, output: AudioNode): Promise<Deck | null> {
   const file = await audioStore.get(id).catch(() => undefined);
   if (!file) return null;
+  const ctx = audioContext();
   const url = URL.createObjectURL(file);
   const audio = new Audio(url);
   audio.preload = "auto";
-  return { id, audio, url };
+  const source = ctx.createMediaElementSource(audio);
+  const bass = ctx.createBiquadFilter();
+  bass.type = "lowshelf";
+  bass.frequency.value = 220;
+  bass.gain.value = 0;
+  const gain = ctx.createGain();
+  source.connect(bass).connect(gain).connect(output);
+  const deck: Deck = { id, audio, url, source, bass, gain, levels: levelsCache.get(id) || null };
+  gain.gain.value = deck.levels?.gain ?? 1;
+  if (!deck.levels)
+    void measure(id, file).then((levels) => {
+      if (!levels) return;
+      deck.levels = levels;
+      // Płynne wyrównanie głośności, gdy pomiar przyjdzie w trakcie grania.
+      const now = ctx.currentTime;
+      deck.gain.gain.cancelScheduledValues(now);
+      deck.gain.gain.setTargetAtTime(levels.gain, now, 0.4);
+    });
+  return deck;
 }
 function dispose(deck: Deck | null) {
   if (!deck) return;
   deck.audio.pause();
+  try {
+    deck.source.disconnect();
+    deck.gain.disconnect();
+  } catch {
+    /* już odłączone */
+  }
   deck.audio.removeAttribute("src");
   deck.audio.load();
   URL.revokeObjectURL(deck.url);
@@ -85,7 +158,20 @@ export function Player({
     crossing = useRef(false),
     /** Pozycja, która weszła przejściem — jej zmiana w rodzicu nie przeładowuje pliku. */
     adopted = useRef(""),
-    frame = useRef(0);
+    frame = useRef(0),
+    master = useRef<GainNode | null>(null);
+  /** Wyjście odtwarzacza (głośność ogólna) — tworzone przy pierwszym użyciu. */
+  const output = () => {
+    if (!master.current) {
+      const ctx = audioContext();
+      master.current = ctx.createGain();
+      master.current.gain.value = level.current;
+      master.current.connect(ctx.destination);
+    }
+    return master.current;
+  };
+  /** Następny utwór włączony automatycznie (po końcu poprzedniego). */
+  const autoNext = useRef(false);
   const [hasFile, setHasFile] = useState<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState({ at: 0, length: 0 });
@@ -101,12 +187,19 @@ export function Player({
   live.current = { fade, nextId, onAdvance, onFinished };
 
   const stopFade = () => {
-    clearInterval(frame.current);
+    clearTimeout(frame.current);
     crossing.current = false;
     setMixing(false);
     dispose(leaving.current);
     leaving.current = null;
-    if (current.current) current.current.audio.volume = level.current;
+    const deck = current.current;
+    if (deck) {
+      const now = audioContext().currentTime;
+      deck.gain.gain.cancelScheduledValues(now);
+      deck.gain.gain.setValueAtTime(deck.levels?.gain ?? 1, now);
+      deck.bass.gain.cancelScheduledValues(now);
+      deck.bass.gain.setValueAtTime(0, now);
+    }
   };
 
   function attachEvents(deck: Deck) {
@@ -117,43 +210,77 @@ export function Player({
       if (current.current !== deck) return;
       setTime({ at: a.currentTime, length: a.duration || 0 });
       maybeCrossfade(deck);
+      // Bez przejścia: nie czekamy na ciszę na końcu pliku.
+      const { fade, nextId } = live.current;
+      if (!fade && nextId && deck.levels && !a.paused && a.currentTime >= deck.levels.end && a.currentTime < a.duration - 0.05) {
+        a.pause();
+        autoNext.current = true;
+        live.current.onAdvance(nextId);
+      }
     };
     a.onended = () => {
       if (current.current !== deck) return;
       const next = live.current.nextId;
-      if (next) live.current.onAdvance(next);
+      if (next) {
+        autoNext.current = true;
+        live.current.onAdvance(next);
+      }
       else live.current.onFinished?.();
     };
   }
 
-  /** Rozpocznij przejście, gdy do końca utworu zostało tyle, ile trwa przejście. */
+  /** Rozpocznij przejście, gdy do końca muzyki zostało tyle, ile trwa przejście. */
   function maybeCrossfade(deck: Deck) {
     const { fade, nextId } = live.current;
     const a = deck.audio;
     if (!fade || !nextId || crossing.current || !a.duration || a.paused) return;
     const pre = upcoming.current;
-    const length = fadeLength(fade, a.duration, pre?.audio.duration || undefined);
-    if (a.duration - a.currentTime > length || length < 0.5) return;
     if (!pre || pre.id !== nextId) return; // następny jeszcze się nie wczytał
+    // Koniec muzyki (bez ciszy na końcu pliku) i długość następnego utworu.
+    const end = deck.levels?.end ?? a.duration,
+      start = deck.levels?.start ?? 0;
+    const preLength = pre.levels
+      ? pre.levels.end - pre.levels.start
+      : pre.audio.duration || undefined;
+    const length = fadeLength(fade, end - start, preLength);
+    const left = end - a.currentTime;
+    if (left > length || length < 0.5) return;
+    const span = Math.max(0.4, Math.min(length, left));
+
     crossing.current = true;
     setMixing(true);
     upcoming.current = null;
     leaving.current = deck;
     current.current = pre;
     attachEvents(pre);
-    pre.audio.currentTime = 0;
-    pre.audio.volume = 0;
+
+    const ctx = audioContext(),
+      t0 = ctx.currentTime + 0.03;
+    const curves = crossfadeCurves(
+      64,
+      deck.levels?.gain ?? 1,
+      pre.levels?.gain ?? 1,
+    );
+    const out = deck.gain.gain,
+      inn = pre.gain.gain;
+    out.cancelScheduledValues(0);
+    out.setValueCurveAtTime(curves.out, t0, span);
+    inn.cancelScheduledValues(0);
+    inn.setValueAtTime(0, ctx.currentTime);
+    inn.setValueCurveAtTime(curves.in, t0, span);
+    // Wymiana basu: stary bas znika w pierwszej połowie, nowy wchodzi w połowie.
+    deck.bass.gain.cancelScheduledValues(0);
+    deck.bass.gain.setValueAtTime(0, t0);
+    deck.bass.gain.linearRampToValueAtTime(BASS_CUT_DB, t0 + span * 0.5);
+    pre.bass.gain.cancelScheduledValues(0);
+    pre.bass.gain.setValueAtTime(BASS_CUT_DB, ctx.currentTime);
+    pre.bass.gain.setValueAtTime(BASS_CUT_DB, t0 + span * 0.45);
+    pre.bass.gain.linearRampToValueAtTime(0, t0 + span * 0.6);
+
+    // Nowy utwór startuje od pierwszego dźwięku (bez ciszy na początku pliku).
+    pre.audio.currentTime = pre.levels?.start ?? 0;
     void pre.audio.play().catch(() => {});
-    const started = performance.now();
-    // Zegar zamiast requestAnimationFrame: działa też, gdy karta jest w tle.
-    const step = () => {
-      const g = fadeGains((performance.now() - started) / (length * 1000));
-      if (leaving.current) leaving.current.audio.volume = g.out * level.current;
-      pre.audio.volume = g.in * level.current;
-      if (g.in >= 1) stopFade();
-    };
-    frame.current = window.setInterval(step, 40);
-    step();
+    frame.current = window.setTimeout(stopFade, (span + 0.2) * 1000);
     adopted.current = pre.id;
     live.current.onAdvance(pre.id);
   }
@@ -171,12 +298,14 @@ export function Player({
     current.current = null;
     setHasFile(null);
     setTime({ at: 0, length: 0 });
-    void openDeck(track.id).then((deck) => {
+    void openDeck(track.id, output()).then((deck) => {
       if (!active) return dispose(deck);
       setHasFile(!!deck);
       if (!deck) return;
       current.current = deck;
-      deck.audio.volume = level.current;
+      // Po automatycznym przejściu (bez przejścia płynnego) pomijamy ciszę na początku.
+      if (autoNext.current && deck.levels) deck.audio.currentTime = deck.levels.start;
+      autoNext.current = false;
       attachEvents(deck);
       void deck.audio.play().catch(() => setPlaying(false));
     });
@@ -192,8 +321,8 @@ export function Player({
     if (upcoming.current?.id === nextId) return;
     dispose(upcoming.current);
     upcoming.current = null;
-    if (!nextId || !fade) return;
-    void openDeck(nextId).then((deck) => {
+    if (!nextId) return; // wczytujemy też bez przejścia — pomiar ciszy na początku
+    void openDeck(nextId, output()).then((deck) => {
       if (active) upcoming.current = deck;
       else dispose(deck);
     });
@@ -204,18 +333,23 @@ export function Player({
 
   // Zmiana głośności (poza przejściem — wtedy uwzględnia ją pętla przejścia).
   useEffect(() => {
-    if (!crossing.current && current.current)
-      current.current.audio.volume = muted ? 0 : volume;
+    const m = master.current;
+    if (!m) return;
+    const now = m.context.currentTime;
+    m.gain.cancelScheduledValues(now);
+    m.gain.setTargetAtTime(muted ? 0 : volume, now, 0.03);
   }, [volume, muted]);
 
   // Sprzątanie po zamknięciu odtwarzacza.
   useEffect(
     () => () => {
-      clearInterval(frame.current);
+      clearTimeout(frame.current);
       [current, leaving, upcoming].forEach((d) => {
         dispose(d.current);
         d.current = null;
       });
+      master.current?.disconnect();
+      master.current = null;
     },
     [],
   );
@@ -224,6 +358,7 @@ export function Player({
     const a = current.current?.audio;
     if (!a) return;
     if (a.paused) {
+      audioContext();
       void a.play().catch(() => {});
       void leaving.current?.audio.play().catch(() => {});
     } else {

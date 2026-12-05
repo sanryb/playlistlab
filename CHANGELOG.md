@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.13.0 — lepiej brzmiące przejścia
+
+- Odtwarzacz na Web Audio API: głośność zmieniana płynnie (bez „schodków”) i działająca w karcie w tle.
+- Pomiar nagrania (`src/audioMix.ts`): przejście zaczyna się tam, gdzie kończy się muzyka, a nie cisza na końcu pliku; nowy utwór startuje od pierwszego dźwięku. Bez przejścia — następny utwór wchodzi od razu po końcu muzyki.
+- Wymiana basu jak u DJ-a: w pierwszej połowie przejścia cichną basy kończącego się utworu, basy nowego wchodzą w połowie — bez mętnego nakładania się dwóch stóp i linii basu.
+- Wyrównywanie głośności utworów (w granicach −6…+3 dB).
+
 ## 0.12.1 — głośność w odtwarzaczu
 
 - Suwak głośności i wyciszanie w odtwarzaczu (zapamiętywane; na telefonie głośność z przycisków urządzenia).
