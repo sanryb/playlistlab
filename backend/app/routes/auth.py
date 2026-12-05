@@ -1,4 +1,4 @@
-"""Trasy kont: rejestracja, logowanie, wylogowanie, dane konta, zmiana hasła."""
+"""Trasy kont: rejestracja, logowanie, wylogowanie, dane konta, zmiana hasła, eksport i usunięcie."""
 
 import sqlite3
 
@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from .. import accounts, library
 from ..deps import SESSION_COOKIE, current_user, get_conn, require_app_header, session_token
-from ..schemas import Credentials, PasswordChangeIn, RegisterIn, UserOut
+from ..schemas import AccountDeleteIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Konto"])
 
@@ -63,3 +63,29 @@ def change_password(
     """Zmienia hasło i wylogowuje pozostałe urządzenia."""
     accounts.change_password(conn, user["id"], body.current_password, body.new_password, session_token(request))
     return Response(status_code=204)
+
+
+@router.get("/export")
+def export(user: dict = Depends(current_user), conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    """Pobiera wszystkie dane konta jako plik JSON."""
+    import json
+
+    body = json.dumps(accounts.export_data(conn, user["id"]), ensure_ascii=False, indent=2)
+    return Response(
+        body,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="playlistlab-moje-dane.json"'},
+    )
+
+
+@router.post("/delete-account", status_code=204, dependencies=[Depends(require_app_header)])
+def delete_account(
+    body: AccountDeleteIn,
+    user: dict = Depends(current_user),
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> Response:
+    """Usuwa konto, plany i sesje. Wymaga podania hasła."""
+    accounts.delete_account(conn, user["id"], body.password)
+    response = Response(status_code=204)
+    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
+    return response

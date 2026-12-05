@@ -92,7 +92,10 @@ export const api = {
     password: string,
     library?: AppData,
   ) =>
-    request<User>("/auth/register", json({ name, email, password, library })),
+    request<User>(
+      "/auth/register",
+      json({ name, email, password, library, accept_terms: true }),
+    ),
   login: (email: string, password: string) =>
     request<User>("/auth/login", json({ email, password })),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
@@ -101,6 +104,25 @@ export const api = {
       "/auth/password",
       json({ current_password: currentPassword, new_password: newPassword }),
     ),
+  /** Wszystkie dane konta jako plik JSON (RODO). */
+  exportData: async (): Promise<Blob> => {
+    let response: Response;
+    try {
+      response = await fetch(base + "/api/auth/export", { credentials: "include" });
+    } catch {
+      throw new ApiError(OFFLINE_MESSAGE, 0);
+    }
+    if (!response.ok)
+      throw new ApiError(
+        response.status === 401
+          ? "Sesja wygasła. Zaloguj się ponownie."
+          : "Nie udało się pobrać danych.",
+        response.status >= 502 ? 0 : response.status,
+      );
+    return response.blob();
+  },
+  deleteAccount: (password: string) =>
+    request<void>("/auth/delete-account", json({ password })),
   getLibrary: () => request<ServerLibrary>("/library"),
   analysisStatus: () =>
     request<{ available: boolean; librosa_version: string | null }>(

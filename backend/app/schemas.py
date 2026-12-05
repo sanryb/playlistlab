@@ -44,6 +44,15 @@ class RegisterIn(Credentials):
     password: Annotated[str, Field(min_length=8, max_length=128)]
     # Opcjonalnie: plany z przeglądarki, które mają trafić na nowe konto.
     library: "LibraryData | None" = None
+    # Akceptacja regulaminu i zapoznanie się z polityką prywatności.
+    accept_terms: Annotated[bool, Field(validate_default=True)] = False
+
+    @field_validator("accept_terms")
+    @classmethod
+    def must_accept(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Zaakceptuj regulamin, aby założyć konto.")
+        return value
 
     @field_validator("name")
     @classmethod
@@ -57,6 +66,10 @@ class RegisterIn(Credentials):
 class PasswordChangeIn(Model):
     current_password: Annotated[str, Field(min_length=1, max_length=128)]
     new_password: Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class AccountDeleteIn(Model):
+    password: Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class UserOut(Model):

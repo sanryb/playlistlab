@@ -15,6 +15,7 @@ import { NewPlan } from "./NewPlan";
 import { AppSettings } from "./AppSettings";
 import { usePreferences } from "./preferences";
 import { HelpDialog } from "./HelpDialog";
+import { PrivacyPage, TermsPage } from "./LegalPages";
 import { useAuth, useDisplayName } from "./auth";
 import { Workspace } from "./PlanWorkspace";
 
@@ -46,7 +47,9 @@ export default function App() {
     await auth.logout().catch(() => undefined);
     navigate("/", { replace: true, state: { loggedOut: true } });
   };
-  const entry = ["/", "/login", "/register"].includes(pathname);
+  const entry = ["/", "/login", "/register", "/privacy", "/terms"].includes(
+    pathname,
+  );
   const plansActive =
     pathname === "/playlists" || pathname.startsWith("/playlist/");
   // After changing screens, move focus to the new content so keyboard and screen-reader users start at the top.
@@ -202,6 +205,8 @@ export default function App() {
             path="/register"
             element={<AccountPage key="register" register />}
           />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route path="/playlists" element={<StartPlan />} />
           <Route path="/new" element={<NewPlan />} />
           <Route path="/settings" element={<AppSettings logout={logout} />} />

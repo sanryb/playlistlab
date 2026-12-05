@@ -64,6 +64,13 @@ function useAuthState() {
     }
   };
 
+  /** Usuwa konto na serwerze; w tej karcie wracamy do trybu bez konta. */
+  const deleteAccount = async (password: string) => {
+    await api.deleteAccount(password);
+    setUser(null);
+    setStatus("guest");
+  };
+
   /** Sesja wygasła (np. hasło zmieniono na innym urządzeniu). */
   const sessionExpired = useCallback(() => {
     setUser(null);
@@ -79,6 +86,8 @@ function useAuthState() {
     logout,
     sessionExpired,
     changePassword: api.changePassword,
+    exportData: api.exportData,
+    deleteAccount,
   };
 }
 

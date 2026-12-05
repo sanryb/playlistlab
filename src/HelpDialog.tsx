@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Button, Dialog } from "./components";
 
 export function HelpDialog({ close }: { close: () => void }) {
@@ -55,6 +56,17 @@ export function HelpDialog({ close }: { close: () => void }) {
         <p>
           Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania.
           Nazwy w przykładach są fikcyjne.
+        </p>
+        <p>
+          Szczegóły:{" "}
+          <Link to="/privacy" onClick={close}>
+            polityka prywatności
+          </Link>{" "}
+          i{" "}
+          <Link to="/terms" onClick={close}>
+            regulamin
+          </Link>
+          .
         </p>
       </div>
       <Button onClick={close}>Wszystko jasne</Button>

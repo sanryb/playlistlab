@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.7.0 — polityka prywatności, regulamin, dane konta
+
+- Strony „Polityka prywatności” (`#/privacy`) i „Regulamin” (`#/terms`), linki w stopce, pomocy i ustawieniach. Dane administratora i data wersji w jednym miejscu: `src/legal.ts`.
+- Rejestracja wymaga zaznaczenia akceptacji regulaminu (sprawdzane też na serwerze); w bazie zapisuje się wersja zaakceptowanego regulaminu (`users.terms_version`, automatyczna migracja starszych baz).
+- Ustawienia → Bezpieczeństwo → „Twoje dane”: pobranie wszystkich danych konta jako JSON (`GET /api/auth/export`) i usunięcie konta po podaniu hasła (`POST /api/auth/delete-account`) — konto, plany i sesje znikają od razu.
+
 ## 0.6.0 — nagrania zostają, potwierdzanie usuwania
 
 - Pliki MP3/WAV zapisują się w przeglądarce (IndexedDB) i są dostępne po ponownym uruchomieniu aplikacji. Wcześniej trzymane były tylko w pamięci karty. Przeglądarka jest proszona o trwałe przechowywanie (`navigator.storage.persist`); przy braku miejsca plik działa do końca sesji i aplikacja o tym mówi.

@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
     email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
     name          TEXT NOT NULL,
     password_hash TEXT NOT NULL,
-    created_at    TEXT NOT NULL
+    created_at    TEXT NOT NULL,
+    terms_version TEXT
 );
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash TEXT PRIMARY KEY,
@@ -38,4 +39,14 @@ def connect(path: str | Path, init: bool = True) -> sqlite3.Connection:
         conn.execute("PRAGMA journal_mode = WAL")
     if init:
         conn.executescript(SCHEMA)
+        _migrate(conn)
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Dopisuje kolumny dodane w nowszych wersjach do starszych baz."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    if "terms_version" not in columns:
+        with conn:
+            # Wersja regulaminu zaakceptowana przy rejestracji (puste dla kont sprzed 0.7.0).
+            conn.execute("ALTER TABLE users ADD COLUMN terms_version TEXT")

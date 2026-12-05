@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button, ConfirmDialog } from "./components";
 import { audioStore } from "./services/storage";
 import { usePreferences } from "./preferences";
@@ -243,7 +243,10 @@ export function AppSettings({ logout }: { logout: () => void }) {
         ))}
       </div>
       {tab === "security" ? (
-        <SecuritySettings />
+        <>
+          <SecuritySettings />
+          {auth.user && <AccountDataCard />}
+        </>
       ) : (
         <>
         <form
@@ -543,6 +546,130 @@ function AudioStorageCard() {
             {sizeLabel(stats.bytes)}). Plany i utwory zostaną — do odsłuchu
             trzeba będzie znowu wskazać pliki.
           </p>
+        </ConfirmDialog>
+      )}
+    </section>
+  );
+}
+
+/** RODO: pobranie wszystkich danych konta i usunięcie konta. */
+function AccountDataCard() {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(""),
+    [error, setError] = useState(""),
+    [password, setPassword] = useState(""),
+    [asking, setAsking] = useState(false);
+  async function download() {
+    setError("");
+    setBusy("export");
+    try {
+      const blob = await auth.exportData();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "playlistlab-moje-dane.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Nie udało się pobrać danych.");
+    } finally {
+      setBusy("");
+    }
+  }
+  async function remove() {
+    setError("");
+    setBusy("delete");
+    try {
+      await auth.deleteAccount(password);
+      navigate("/", { replace: true });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) auth.sessionExpired();
+      setError(e instanceof ApiError ? e.message : "Nie udało się usunąć konta.");
+      setBusy("");
+    }
+  }
+  return (
+    <section className="settings-card settings-data">
+      <h2>Twoje dane</h2>
+      <p className="settings-note">
+        Zgodnie z RODO możesz w każdej chwili pobrać wszystko, co serwer wie o
+        Twoim koncie, albo usunąć konto. Szczegóły w{" "}
+        <Link to="/privacy">polityce prywatności</Link>.
+      </p>
+      <div className="settings-data-row">
+        <div>
+          <strong>Pobierz moje dane</strong>
+          <small>Konto, aktywne logowania i wszystkie plany w pliku JSON.</small>
+        </div>
+        <Button
+          secondary
+          type="button"
+          disabled={!!busy}
+          onClick={() => void download()}
+        >
+          {busy === "export" ? "Przygotowuję…" : "Pobierz dane"}
+        </Button>
+      </div>
+      <form
+        className="settings-data-row settings-delete"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (password) setAsking(true);
+        }}
+      >
+        <div>
+          <strong>Usuń konto</strong>
+          <small>
+            Konto, plany i logowania znikną z serwera od razu. Tego nie da się
+            cofnąć.
+          </small>
+          <label className="settings-delete-password">
+            Hasło (dla potwierdzenia)
+            <input
+              type="password"
+              autoComplete="current-password"
+              maxLength={128}
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setError("");
+              }}
+              placeholder="Twoje hasło"
+            />
+          </label>
+        </div>
+        <button
+          type="submit"
+          className="button ux-danger-btn"
+          disabled={!password || !!busy}
+        >
+          {busy === "delete" ? "Usuwam…" : "Usuń konto…"}
+        </button>
+      </form>
+      {error && (
+        <p className="fl-error" role="alert">
+          {error}
+        </p>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title="Usunąć konto na zawsze?"
+          confirmLabel="Tak, usuń konto"
+          onConfirm={() => void remove()}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            Konto <strong>{auth.user?.email}</strong> zostanie usunięte razem
+            ze wszystkimi planami zapisanymi na serwerze. Wylogujemy Cię na
+            wszystkich urządzeniach.
+          </p>
+          <p>
+            Jeśli chcesz zachować plany, najpierw pobierz dane albo
+            poszczególne plany przyciskiem „Pobierz”. Nagrania zapisane w tej
+            przeglądarce zostaną — usuniesz je w Ustawieniach → Aplikacja.
+          </p>
+          <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
         </ConfirmDialog>
       )}
     </section>

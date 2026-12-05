@@ -53,13 +53,18 @@ class LoginLimiter:
             self._failures.pop(key, None)
 
 
+# Data wersji regulaminu i polityki prywatności (musi zgadzać się z frontendem: src/legal.ts).
+TERMS_VERSION = "2026-12-05"
+
+
 def register(conn: sqlite3.Connection, name: str, email: str, password: str) -> dict:
     user_id = str(uuid.uuid4())
     try:
         with conn:
             conn.execute(
-                "INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?, ?, ?, ?, ?)",
-                (user_id, email, name, security.hash_password(password), _iso(_now())),
+                "INSERT INTO users (id, email, name, password_hash, created_at, terms_version)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, email, name, security.hash_password(password), _iso(_now()), TERMS_VERSION),
             )
     except sqlite3.IntegrityError:
         raise ServiceError("Konto z tym adresem e-mail już istnieje.", 409) from None
@@ -119,3 +124,36 @@ def change_password(conn: sqlite3.Connection, user_id: str, current: str, new: s
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (security.hash_password(new), user_id))
         # Wyloguj wszystkie inne urządzenia — zostaje tylko bieżąca sesja.
         conn.execute("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?", (user_id, keep))
+
+
+def delete_account(conn: sqlite3.Connection, user_id: str, password: str) -> None:
+    """Usuwa konto razem z planami i wszystkimi sesjami (RODO: prawo do usunięcia danych)."""
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row or not security.verify_password(password, row["password_hash"]):
+        raise ServiceError("Hasło jest nieprawidłowe.", 400)
+    with conn:
+        # Sesje i biblioteka znikają razem z kontem (ON DELETE CASCADE).
+        conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+
+
+def export_data(conn: sqlite3.Connection, user_id: str) -> dict:
+    """Wszystkie dane konta w jednym dokumencie (RODO: prawo dostępu i przenoszenia danych)."""
+    from . import library
+
+    row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    sessions = conn.execute(
+        "SELECT created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at", (user_id,)
+    ).fetchall()
+    lib = library.get_library(conn, user_id)
+    return {
+        "exported_at": _iso(_now()),
+        "account": {
+            "email": row["email"],
+            "name": row["name"],
+            "created_at": row["created_at"],
+            "terms_version": row["terms_version"],
+        },
+        "sessions": [dict(s) for s in sessions],
+        "library": {"revision": lib["revision"], "tracks": lib["tracks"], "playlists": lib["playlists"]},
+        "note": "Hasło jest przechowywane wyłącznie jako skrót (scrypt) i nie jest eksportowane.",
+    }

@@ -4,8 +4,9 @@ import { useAuth } from "./auth";
 import { useStore } from "./store";
 import { ApiError } from "./services/api";
 import { Button } from "./components";
+import { LegalFooter } from "./LegalPages";
 
-function EntryHeader() {
+export function EntryHeader() {
   const { user } = useAuth();
   return (
     <header className="entry-header">
@@ -150,9 +151,7 @@ export function WelcomePage() {
           </article>
         </section>
       </main>
-      <footer className="entry-footer">
-        PlaylistLab · Playlisty i audycje radiowe.
-      </footer>
+      <LegalFooter />
     </div>
   );
 }
@@ -177,6 +176,8 @@ export function AccountPage({ register = false }: { register?: boolean }) {
       if (!name) return setError("Wpisz swoje imię.");
       if (password !== data.get("repeat"))
         return setError("Hasła muszą być takie same.");
+      if (data.get("terms") !== "on")
+        return setError("Zaakceptuj regulamin, aby założyć konto.");
     }
     setBusy(true);
     try {
@@ -302,6 +303,21 @@ export function AccountPage({ register = false }: { register?: boolean }) {
                 <input type="checkbox" name="bring" defaultChecked />
                 <span>
                   Przenieś moje plany z tej przeglądarki na konto ({localPlans})
+                </span>
+              </label>
+            )}
+            {register && (
+              <label className="ux-check">
+                <input type="checkbox" name="terms" required />
+                <span>
+                  Akceptuję{" "}
+                  <Link to="/terms" target="_blank" rel="noopener">
+                    regulamin
+                  </Link>{" "}
+                  i zapoznałam/em się z{" "}
+                  <Link to="/privacy" target="_blank" rel="noopener">
+                    polityką prywatności
+                  </Link>
                 </span>
               </label>
             )}

@@ -195,10 +195,14 @@ def test_email_is_normalized_and_validated():
 
 def test_register_requires_name_and_8_char_password():
     with pytest.raises(ValidationError):
-        RegisterIn(name="   ", email="a@b.pl", password="dlugie-haslo")
+        RegisterIn(name="   ", email="a@b.pl", password="dlugie-haslo", accept_terms=True)
     with pytest.raises(ValidationError):
-        RegisterIn(name="A", email="a@b.pl", password="krotkie")
-    reg = RegisterIn(name=" Sandra ", email="a@b.pl", password="dlugie-haslo", library=sample_library())
+        RegisterIn(name="A", email="a@b.pl", password="krotkie", accept_terms=True)
+    with pytest.raises(ValidationError):
+        RegisterIn(name="A", email="a@b.pl", password="dlugie-haslo")  # bez akceptacji regulaminu
+    reg = RegisterIn(
+        name=" Sandra ", email="a@b.pl", password="dlugie-haslo", library=sample_library(), accept_terms=True
+    )
     assert reg.name == "Sandra" and reg.library.playlists[0].title == "Nocne pasmo"
     with pytest.raises(ValidationError):
         PasswordChangeIn(current_password="x", new_password="krotkie")
@@ -227,3 +231,22 @@ def test_unknown_fields_are_ignored_not_stored():
     data["tracks"][0]["<script>"] = "x"
     dumped = LibraryData.model_validate(data).model_dump()
     assert "embedding" not in dumped["tracks"][0] and "<script>" not in dumped["tracks"][0]
+
+
+def test_old_database_gets_terms_column(tmp_path):
+    import sqlite3
+
+    from app import db
+
+    path = tmp_path / "old.db"
+    old = sqlite3.connect(path)
+    old.executescript(
+        "CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT NOT NULL,"
+        " password_hash TEXT NOT NULL, created_at TEXT NOT NULL);"
+        "INSERT INTO users VALUES ('u1', 'a@b.pl', 'A', 'x', '2026-11-01T00:00:00+00:00');"
+    )
+    old.commit()
+    old.close()
+    conn = db.connect(path)
+    row = conn.execute("SELECT email, terms_version FROM users").fetchone()
+    assert row["email"] == "a@b.pl" and row["terms_version"] is None

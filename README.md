@@ -127,3 +127,7 @@ Na serwerze w internecie: ustaw `PLAYLISTLAB_SECURE_COOKIES=1` (ciasteczka tylko
 Bez konta plany i ustawienia są w `localStorage` tej przeglądarki — wyczyszczenie danych przeglądarki je usuwa, warto pobierać kopię JSON. Z kontem plany są w bazie SQLite na serwerze (`backend/data/`). Zdjęcie profilowe i ustawienia wyglądu zostają zawsze na urządzeniu. Nagrania nie są nigdzie przechowywane; przy automatycznym wykrywaniu BPM plik trafia na chwilę do backendu i jest usuwany zaraz po analizie. Nowe pliki audio są tylko w pamięci bieżącej sesji. Posiadanie nagrania nie oznacza prawa do jego publicznego odtwarzania; nazwy utworów w danych przykładowych są fikcyjne.
 
 Historia zmian: [CHANGELOG.md](CHANGELOG.md).
+
+## Polityka prywatności i regulamin
+
+Treść jest w `src/LegalPages.tsx`, a dane administratora, adres kontaktowy i data wersji w `src/legal.ts`. Po zmianie treści podnieś datę wersji także w `backend/app/accounts.py` (`TERMS_VERSION`).

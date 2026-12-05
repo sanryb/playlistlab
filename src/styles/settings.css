@@ -428,3 +428,51 @@
   font-size: 13px;
   color: #d8d2e4;
 }
+
+/* Twoje dane (RODO): pobranie i usunięcie konta. */
+.settings-data {
+  margin-top: 24px;
+  display: grid;
+  gap: 16px;
+}
+.settings-data .settings-note {
+  margin: 0;
+}
+.settings-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff0d;
+}
+.settings-data-row strong {
+  display: block;
+  font-size: 14px;
+}
+.settings-data-row small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #a7a1b3;
+}
+.settings-delete {
+  align-items: flex-end;
+}
+.settings-delete-password {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: #c9c3d4;
+  max-width: 320px;
+}
+.settings-delete .button {
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .settings-data-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

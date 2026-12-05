@@ -23,7 +23,7 @@ def client(tmp_path):
 
 
 def register(client, email="sandra@example.com", **extra):
-    body = {"name": "Sandra", "email": email, "password": "dlugie-haslo", **extra}
+    body = {"name": "Sandra", "email": email, "password": "dlugie-haslo", "accept_terms": True, **extra}
     return client.post("/api/auth/register", json=body, headers=H)
 
 
@@ -154,3 +154,41 @@ def test_analysis_status_and_upload(client, monkeypatch, tmp_path):
     assert not os.path.exists(seen["path"])  # plik tymczasowy usunięty
     assert client.post("/api/analyze", files={"file": ("x.txt", b"abc", "text/plain")}, headers=H).status_code == 415
     assert client.post("/api/analyze", files={"file": ("a.mp3", b"abc", "audio/mpeg")}).status_code == 403
+
+
+def test_register_requires_terms(client):
+    r = client.post(
+        "/api/auth/register",
+        json={"name": "A", "email": "a@b.pl", "password": "dlugie-haslo"},
+        headers=H,
+    )
+    assert r.status_code == 422 and "regulamin" in r.json()["detail"]
+
+
+def test_export_contains_account_and_library_without_password(client):
+    register(client)
+    data = sample_library()
+    client.put("/api/library", json={**data, "revision": 0}, headers=H)
+    r = client.get("/api/auth/export")
+    assert r.status_code == 200 and "attachment" in r.headers["content-disposition"]
+    body = r.json()
+    assert body["account"]["email"] == "sandra@example.com"
+    assert body["account"]["terms_version"]
+    assert len(body["library"]["playlists"]) == len(data["playlists"])
+    assert "scrypt$" not in r.text and "password_hash" not in r.text
+
+
+def test_delete_account_needs_password_and_removes_everything(client, tmp_path):
+    register(client)
+    client.put("/api/library", json={**sample_library(), "revision": 0}, headers=H)
+    bad = client.post("/api/auth/delete-account", json={"password": "zle-haslo"}, headers=H)
+    assert bad.status_code == 400 and bad.json()["detail"] == "Hasło jest nieprawidłowe."
+    assert client.post("/api/auth/delete-account", json={"password": "dlugie-haslo"}).status_code == 403
+    ok = client.post("/api/auth/delete-account", json={"password": "dlugie-haslo"}, headers=H)
+    assert ok.status_code == 204
+    assert client.get("/api/auth/me").status_code == 401
+    login = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "dlugie-haslo"}, headers=H)
+    assert login.status_code == 401
+    # Ten sam adres można zarejestrować ponownie — od zera, bez starych planów.
+    assert register(client).status_code == 201
+    assert client.get("/api/library").json()["revision"] == 0
