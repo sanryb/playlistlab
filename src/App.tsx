@@ -65,6 +65,43 @@ export default function App() {
   );
   const plansActive =
     pathname === "/playlists" || pathname.startsWith("/playlist/");
+  // Menu „•••”: naraz otwarte tylko jedno; zamyka się kliknięciem obok i klawiszem Esc.
+  useEffect(() => {
+    const MENUS = "details.fl-row-options, details.min-more";
+    const closeAll = (except?: Element | null) =>
+      document.querySelectorAll<HTMLDetailsElement>(MENUS).forEach((d) => {
+        if (d !== except && d.open) d.open = false;
+      });
+    const onToggle = (e: Event) => {
+      const d = e.target as HTMLDetailsElement;
+      if (d.matches?.(MENUS) && d.open) closeAll(d);
+    };
+    const onPointer = (e: PointerEvent) =>
+      closeAll((e.target as Element | null)?.closest(MENUS));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const open = document.querySelector<HTMLDetailsElement>(
+        "details.fl-row-options[open], details.min-more[open]",
+      );
+      if (!open) return;
+      open.open = false;
+      open.querySelector("summary")?.focus();
+    };
+    document.addEventListener("toggle", onToggle, true);
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("toggle", onToggle, true);
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+  // Zmiana ekranu zamyka otwarte menu.
+  useEffect(() => {
+    document
+      .querySelectorAll<HTMLDetailsElement>("details.fl-row-options[open], details.min-more[open]")
+      .forEach((d) => (d.open = false));
+  }, [pathname]);
   // After changing screens, move focus to the new content so keyboard and screen-reader users start at the top.
   const first = useRef(true);
   useEffect(() => {
