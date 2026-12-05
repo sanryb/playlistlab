@@ -26,7 +26,8 @@ export function HelpDialog({ close }: { close: () => void }) {
             Przeciągnij wiersz albo użyj strzałek ↑ ↓. Czas i godziny
             przeliczają się same. Pomyłkę cofniesz przyciskiem ↶ albo Ctrl+Z
             (ponownie: Ctrl+Y). Profil „Harmonicznie” układa utwory w
-            zgodnych tonacjach (koło Camelota, np. 8A → 9A).
+            zgodnych tonacjach (koło Camelota, np. 8A → 9A). Duży ▶ gra cały
+            plan; w odtwarzaczu ustawisz płynne przejście między utworami.
           </p>
         </li>
         <li>

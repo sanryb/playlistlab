@@ -29,6 +29,7 @@ import { RadioOverview } from "./RadioOverview";
 import { HelpDialog } from "./HelpDialog";
 import { camelot, camelotKeys, transition } from "./harmonic";
 import { PrintSheet } from "./PrintSheet";
+import { Player } from "./Player";
 import { LibraryFilters, matchesFilters, noFilters, parseTags, type Filters } from "./LibraryFilters";
 
 type Modal = "create" | "item" | "add" | "settings" | "export" | "help" | null;
@@ -53,106 +54,6 @@ const blank = (): Draft => ({
 });
 
 const safeName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
-
-function LocalPreview({
-  track,
-  version,
-  attach,
-  close,
-  autoPlay,
-  position,
-  onEnded,
-  onPrev,
-  onNext,
-}: {
-  track: Track;
-  version: number;
-  attach: () => void;
-  close: () => void;
-  autoPlay?: boolean;
-  /** Np. „2 z 6” — gdy grana jest cała playlista. */
-  position?: string;
-  onEnded?: () => void;
-  onPrev?: () => void;
-  onNext?: () => void;
-}) {
-  const [url, setUrl] = useState("");
-  const player = useRef<HTMLAudioElement>(null);
-  useEffect(() => {
-    // Odtwarzanie startuje samo po kliknięciu ▶ (przeglądarka może je zablokować — wtedy zostaje przycisk w odtwarzaczu).
-    if (url && autoPlay) player.current?.play().catch(() => {});
-  }, [url, autoPlay]);
-  useEffect(() => {
-    let active = true,
-      temp = "";
-    setUrl("");
-    audioStore
-      .get(track.id)
-      .then((file) => {
-        if (active && file) {
-          temp = URL.createObjectURL(file);
-          setUrl(temp);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      if (temp) URL.revokeObjectURL(temp);
-    };
-  }, [track.id, version]);
-  return (
-    <section className="fl-preview" aria-label="Odsłuch lokalny">
-      <div>
-        <strong>{track.title}</strong>
-        <small>
-          {position ? position + " · " : ""}
-          {url
-            ? "Odsłuch z Twojego komputera"
-            : "Odsłuch jest opcjonalny. Wskaż lokalny plik."}
-        </small>
-      </div>
-      {(onPrev || onNext) && (
-        <span className="ux-player-steps">
-          <button
-            className="fl-icon"
-            aria-label="Poprzedni utwór"
-            title="Poprzedni"
-            disabled={!onPrev}
-            onClick={onPrev}
-          >
-            ⏮&#xFE0E;
-          </button>
-          <button
-            className="fl-icon"
-            aria-label="Następny utwór"
-            title="Następny"
-            disabled={!onNext}
-            onClick={onNext}
-          >
-            ⏭&#xFE0E;
-          </button>
-        </span>
-      )}
-      {url ? (
-        <audio
-          ref={player}
-          key={url}
-          controls
-          src={url}
-          preload="metadata"
-          onEnded={onEnded}
-        />
-      ) : (
-        <Button secondary onClick={attach}>
-          Wskaż plik
-        </Button>
-      )}
-      <button className="fl-icon" aria-label="Zamknij odsłuch" onClick={close}>
-        ×
-      </button>
-    </section>
-  );
-}
 
 /** Gdzie i czy zapisały się zmiany. */
 function SyncBadge() {
@@ -1344,7 +1245,7 @@ export function Workspace() {
       )}
       {plan && <PrintSheet plan={plan} tracks={tracks} />}
       {preview && (
-        <LocalPreview
+        <Player
           track={preview}
           version={fileVersion}
           attach={() => chooseFile(preview.id)}
@@ -1352,19 +1253,20 @@ export function Workspace() {
             setPreviewId("");
             setQueue([]);
           }}
-          autoPlay
           position={
             queue.length
               ? `${queue.indexOf(preview.id) + 1} z ${queue.length}`
               : undefined
           }
+          nextId={nextId}
           onPrev={prevId ? () => setPreviewId(prevId) : undefined}
           onNext={nextId ? () => setPreviewId(nextId) : undefined}
-          onEnded={() => {
-            if (!queue.length) return;
-            if (nextId) setPreviewId(nextId);
-            else store.notify("Koniec " + (radio ? "audycji." : "playlisty."));
-          }}
+          onAdvance={setPreviewId}
+          onFinished={
+            queue.length
+              ? () => store.notify("Koniec " + (radio ? "audycji." : "playlisty."))
+              : undefined
+          }
         />
       )}
       {store.notice && (

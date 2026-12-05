@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.12.0 — płynne przejścia między utworami
+
+- Nowy odtwarzacz (`src/Player.tsx`) z własnymi przyciskami: odtwarzanie/pauza, pasek pozycji, czas, ⏮ ⏭.
+- „Przejście”: brak / 3 / 6 / 10 s — kończący się utwór cichnie, a następny w tym czasie się pojawia (krzywa equal-power, bez spadku głośności w połowie). Przejście nie trwa dłużej niż połowa krótszego utworu; następny plik wczytuje się z wyprzedzeniem. Wybór zapamiętuje przeglądarka.
+- `src/crossfade.ts` z testami.
+
 ## 0.11.1 — odtwarzanie całej playlisty
 
 - Duży przycisk ▶ odtwarza cały plan po kolei: start od razu, po końcu utworu następny, ⏮ ⏭, licznik „2 z 6”, wyróżniony grany wiersz. Pozycje bez pliku są pomijane; gdy żadna nie ma pliku — czytelny komunikat.
