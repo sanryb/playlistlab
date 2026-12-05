@@ -42,7 +42,7 @@ export function RadioOverview({
         </div>
         <div>
           <span>Koniec pasma</span>
-          <strong>{timeOfDay(start, target)}</strong>
+          <strong>{timeOfDay(start, target, { short: true })}</strong>
         </div>
         <div>
           <span>Ułożono</span>

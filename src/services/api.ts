@@ -121,6 +121,8 @@ export const api = {
       );
     return response.blob();
   },
+  updateAccount: (changes: { name?: string; email?: string; password?: string }) =>
+    request<User>("/auth/account", { method: "PATCH", body: JSON.stringify(changes) }),
   deleteAccount: (password: string) =>
     request<void>("/auth/delete-account", json({ password })),
   getLibrary: () => request<ServerLibrary>("/library"),

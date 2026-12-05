@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from .. import accounts, library
 from ..deps import SESSION_COOKIE, current_user, get_conn, require_app_header, session_token
-from ..schemas import AccountDeleteIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
+from ..schemas import AccountDeleteIn, AccountUpdateIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Konto"])
 
@@ -63,6 +63,16 @@ def change_password(
     """Zmienia hasło i wylogowuje pozostałe urządzenia."""
     accounts.change_password(conn, user["id"], body.current_password, body.new_password, session_token(request))
     return Response(status_code=204)
+
+
+@router.patch("/account", response_model=UserOut, dependencies=[Depends(require_app_header)])
+def update_account(
+    body: AccountUpdateIn,
+    user: dict = Depends(current_user),
+    conn: sqlite3.Connection = Depends(get_conn),
+):
+    """Zmienia imię lub adres e-mail. Do zmiany e-maila potrzebne jest hasło."""
+    return accounts.update_account(conn, user["id"], body.name, body.email, body.password)
 
 
 @router.get("/export")

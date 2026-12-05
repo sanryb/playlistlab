@@ -476,3 +476,16 @@
     align-items: stretch;
   }
 }
+
+/* Dane konta (imię, e-mail). */
+.settings-account {
+  display: grid;
+  gap: 22px;
+  margin-bottom: 24px;
+}
+.settings-account .fl-form > .button {
+  align-self: flex-start;
+}
+.settings-account .settings-note {
+  margin: 0;
+}

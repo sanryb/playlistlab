@@ -1683,3 +1683,9 @@ details > div button.ux-menu-danger:hover {
   opacity: 1;
   transform: rotate(40deg);
 }
+
+/* Godzina pozycji w audycji: sekundy mniejsze i przygaszone, minuty czytelne jak start. */
+.fl-start-sec {
+  font-size: 0.85em;
+  opacity: 0.55;
+}

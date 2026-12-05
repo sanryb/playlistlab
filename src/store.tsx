@@ -96,6 +96,7 @@ function useAppStore() {
       return;
     }
     saving.current = true;
+    let failed = false;
     setSyncState("saving");
     try {
       const result = await api.saveLibrary(current, revision.current);
@@ -122,6 +123,7 @@ function useAppStore() {
         );
         sessionExpired();
       } else {
+        failed = true;
         setSyncState("error");
         if (e instanceof ApiError && e.status === 422)
           setNotice("Serwer odrzucił zmiany: " + e.message);
@@ -131,7 +133,10 @@ function useAppStore() {
       saving.current = false;
     }
     // Zmiany zrobione w trakcie wysyłania — zapisz je od razu.
+    // (Po błędzie zostaje ponowienie za RETRY_DELAY — inaczej aplikacja
+    // co chwilę ponawiałaby zapis, a przycisk „Spróbuj ponownie” migał.)
     if (
+      !failed &&
       lastSynced.current !== null &&
       snapshot(dataRef.current) !== lastSynced.current
     ) {

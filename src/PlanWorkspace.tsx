@@ -527,9 +527,13 @@ export function Workspace() {
                 </small>
               </button>
               {radio && inPlan && (
-                <span className="fl-start">
+                <span className="fl-start" title={begins}>
                   <small>Początek</small>
-                  {begins}
+                  <span>
+                    {begins.slice(0, 5)}
+                    <span className="fl-start-sec">{begins.slice(5, 8)}</span>
+                    {begins.slice(8)}
+                  </span>
                 </span>
               )}
               <span

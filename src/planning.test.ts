@@ -48,6 +48,9 @@ describe("Planer playlist i audycji", () => {
       schedule([...tracks].reverse(), "18:00").map((p) => p.start),
     ).toEqual(["18:00:00", "18:05:18"]);
     expect(timeOfDay("23:59", 90)).toBe("00:00:30 (+1 dzień)");
+    expect(timeOfDay("18:00", 3600, { short: true })).toBe("19:00");
+    expect(timeOfDay("18:00", 3615, { short: true })).toBe("19:00:15");
+    expect(timeOfDay("18:00", 15)).toBe("18:00:15");
   });
   it("wczytuje CSV z polskimi nagłówkami i cytowaną treścią", () => {
     const tracks = readCsv(

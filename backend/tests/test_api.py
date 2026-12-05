@@ -192,3 +192,36 @@ def test_delete_account_needs_password_and_removes_everything(client, tmp_path):
     # Ten sam adres można zarejestrować ponownie — od zera, bez starych planów.
     assert register(client).status_code == 201
     assert client.get("/api/library").json()["revision"] == 0
+
+
+def test_update_name_and_email(client):
+    register(client)
+    r = client.patch("/api/auth/account", json={"name": "  Sandra R. "}, headers=H)
+    assert r.status_code == 200 and r.json()["name"] == "Sandra R."
+    # zmiana e-maila bez hasła albo ze złym hasłem — odmowa
+    assert client.patch("/api/auth/account", json={"email": "nowy@example.com"}, headers=H).status_code == 400
+    bad = client.patch("/api/auth/account", json={"email": "nowy@example.com", "password": "zle"}, headers=H)
+    assert bad.json()["detail"] == "Aby zmienić e-mail, podaj poprawne hasło."
+    ok = client.patch(
+        "/api/auth/account", json={"email": " NOWY@example.com ", "password": "dlugie-haslo"}, headers=H
+    )
+    assert ok.status_code == 200 and ok.json()["email"] == "nowy@example.com"
+    assert client.get("/api/auth/me").json()["email"] == "nowy@example.com"
+    # logowanie nowym adresem działa, starym nie
+    client.post("/api/auth/logout", headers=H)
+    old = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "dlugie-haslo"}, headers=H)
+    new = client.post("/api/auth/login", json={"email": "nowy@example.com", "password": "dlugie-haslo"}, headers=H)
+    assert old.status_code == 401 and new.status_code == 200
+
+
+def test_update_email_taken_and_validation(client):
+    register(client, email="inna@example.com")
+    client.post("/api/auth/logout", headers=H)
+    register(client)
+    taken = client.patch(
+        "/api/auth/account", json={"email": "inna@example.com", "password": "dlugie-haslo"}, headers=H
+    )
+    assert taken.status_code == 409
+    assert client.patch("/api/auth/account", json={"email": "zly"}, headers=H).status_code == 422
+    assert client.patch("/api/auth/account", json={"name": "   "}, headers=H).status_code == 422
+    assert client.patch("/api/auth/account", json={"name": "X"}).status_code == 403

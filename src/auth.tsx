@@ -64,6 +64,13 @@ function useAuthState() {
     }
   };
 
+  /** Zmiana imienia lub e-maila — po sukcesie od razu odświeżamy dane w menu. */
+  const updateAccount = async (changes: {
+    name?: string;
+    email?: string;
+    password?: string;
+  }) => signedIn(await api.updateAccount(changes));
+
   /** Usuwa konto na serwerze; w tej karcie wracamy do trybu bez konta. */
   const deleteAccount = async (password: string) => {
     await api.deleteAccount(password);
@@ -88,6 +95,7 @@ function useAuthState() {
     changePassword: api.changePassword,
     exportData: api.exportData,
     deleteAccount,
+    updateAccount,
   };
 }
 

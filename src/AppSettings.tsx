@@ -143,18 +143,6 @@ function SecuritySettings() {
           {busy ? "Zmieniam…" : "Zmień hasło"}
         </Button>
       </form>
-      <div className="settings-security-info">
-        <h3>Konto</h3>
-        <p>
-          Zalogowano jako <strong>{auth.user.email}</strong>. Konto założone{" "}
-          {new Date(auth.user.created_at).toLocaleDateString("pl-PL", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-          .
-        </p>
-      </div>
     </section>
   );
 }
@@ -244,6 +232,7 @@ export function AppSettings({ logout }: { logout: () => void }) {
       </div>
       {tab === "security" ? (
         <>
+          {auth.user && <AccountDetailsCard />}
           <SecuritySettings />
           {auth.user && <AccountDataCard />}
         </>
@@ -542,7 +531,14 @@ function AudioStorageCard() {
         >
           <p>
             Z tej przeglądarki zniknie {stats.count}{" "}
-            {stats.count === 1 ? "nagranie" : "nagrań"} (
+            {stats.count === 1
+              ? "nagranie"
+              : stats.count % 10 >= 2 &&
+                  stats.count % 10 <= 4 &&
+                  (stats.count % 100 < 12 || stats.count % 100 > 14)
+                ? "nagrania"
+                : "nagrań"}{" "}
+            (
             {sizeLabel(stats.bytes)}). Plany i utwory zostaną — do odsłuchu
             trzeba będzie znowu wskazać pliki.
           </p>
@@ -672,6 +668,142 @@ function AccountDataCard() {
           <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
         </ConfirmDialog>
       )}
+    </section>
+  );
+}
+
+/** Imię i e-mail konta (RODO: sprostowanie danych). */
+function AccountDetailsCard() {
+  const auth = useAuth();
+  const user = auth.user!;
+  const [name, setName] = useState(user.name),
+    [email, setEmail] = useState(user.email),
+    [password, setPassword] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [done, setDone] = useState("");
+  const emailChanged = email.trim().toLowerCase() !== user.email.toLowerCase();
+  const nameChanged = name.trim() !== user.name;
+  const reset = () => {
+    setError("");
+    setDone("");
+  };
+  return (
+    <section className="settings-card settings-account">
+      <div className="settings-section-heading">
+        <span className="security-mark" aria-hidden="true">
+          ◎
+        </span>
+        <div>
+          <h2>Dane konta</h2>
+          <p>
+            Konto założone{" "}
+            {new Date(user.created_at).toLocaleDateString("pl-PL", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+            .
+          </p>
+        </div>
+      </div>
+      <form
+        className="fl-form"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (busy || (!nameChanged && !emailChanged)) return;
+          if (!name.trim()) return setError("Wpisz swoje imię.");
+          if (emailChanged && !password)
+            return setError("Aby zmienić e-mail, podaj hasło.");
+          setBusy(true);
+          reset();
+          try {
+            await auth.updateAccount({
+              ...(nameChanged ? { name: name.trim() } : {}),
+              ...(emailChanged ? { email: email.trim(), password } : {}),
+            });
+            setPassword("");
+            setDone(
+              emailChanged
+                ? "Zapisano. Od teraz logujesz się nowym adresem e-mail."
+                : "Zapisano imię.",
+            );
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 401)
+              auth.sessionExpired();
+            setError(
+              err instanceof ApiError
+                ? err.message
+                : "Nie udało się zapisać zmian.",
+            );
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <div className="fl-form-grid">
+          <label>
+            Imię
+            <input
+              value={name}
+              maxLength={100}
+              required
+              autoComplete="given-name"
+              onChange={(e) => {
+                setName(e.target.value);
+                reset();
+              }}
+            />
+          </label>
+          <label>
+            E-mail (do logowania)
+            <input
+              type="email"
+              value={email}
+              maxLength={254}
+              required
+              autoComplete="email"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                reset();
+              }}
+            />
+          </label>
+        </div>
+        {emailChanged && (
+          <label>
+            Hasło (potwierdź zmianę e-maila)
+            <input
+              type="password"
+              value={password}
+              maxLength={128}
+              autoComplete="current-password"
+              placeholder="Twoje obecne hasło"
+              onChange={(e) => {
+                setPassword(e.target.value);
+                reset();
+              }}
+            />
+          </label>
+        )}
+        <p className="settings-note">
+          Imię widać w menu, jeśli w zakładce „Konto” nie ustawisz innej
+          wyświetlanej nazwy.
+        </p>
+        {error && (
+          <p className="fl-error" role="alert">
+            {error}
+          </p>
+        )}
+        {done && (
+          <p className="settings-saved" role="status">
+            {done}
+          </p>
+        )}
+        <Button type="submit" disabled={busy || (!nameChanged && !emailChanged)}>
+          {busy ? "Zapisuję…" : "Zapisz dane konta"}
+        </Button>
+      </form>
     </section>
   );
 }

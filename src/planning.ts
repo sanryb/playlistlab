@@ -14,14 +14,24 @@ export function secondsFromText(value: string): number | null {
   const n = m * 60 + s;
   return n > 0 && n <= 86400 ? n : null;
 }
-export function timeOfDay(start: string, offset: number): string {
+/**
+ * Godzina emisji: start („18:00”) + przesunięcie w sekundach.
+ * Pełny format „18:00:15” (lista pozycji, eksport); short=true pomija „:00”
+ * na końcu, żeby pełne godziny wyglądały tak samo jak godzina rozpoczęcia.
+ */
+export function timeOfDay(
+  start: string,
+  offset: number,
+  { short = false }: { short?: boolean } = {},
+): string {
   const [h, m] = start.split(":").map(Number);
   const raw = h * 3600 + m * 60 + Math.round(offset),
     n = raw % 86400;
+  const parts = [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60];
+  if (short && parts[2] === 0) parts.pop();
   return (
-    [Math.floor(n / 3600), Math.floor((n % 3600) / 60), n % 60]
-      .map((x) => String(x).padStart(2, "0"))
-      .join(":") + (raw >= 86400 ? " (+1 dzień)" : "")
+    parts.map((x) => String(x).padStart(2, "0")).join(":") +
+    (raw >= 86400 ? " (+1 dzień)" : "")
   );
 }
 export function schedule(tracks: Track[], start: string) {

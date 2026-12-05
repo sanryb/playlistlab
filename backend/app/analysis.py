@@ -48,6 +48,30 @@ def fold_tempo(bpm: float, low: float = BPM_RANGE[0], high: float = BPM_RANGE[1]
     return bpm
 
 
+def refine_tempo(beat_times, rough_bpm: float) -> float:
+    """Dokładniejsze tempo z odstępów między wykrytymi uderzeniami.
+
+    librosa.feature.tempo zwraca tempo z siatki (przy 22 050 Hz sąsiednie wartości
+    to np. 117,5 i 123 BPM). Średni odstęp między wieloma uderzeniami usuwa ten błąd.
+    Odstępy różniące się o ponad 10% od mediany (zgubione lub dodatkowe uderzenia) pomijamy.
+    """
+    times = np.asarray(beat_times, dtype=float)
+    if times.size < 8:
+        return rough_bpm
+    intervals = np.diff(times)
+    intervals = intervals[intervals > 0]
+    if intervals.size < 6:
+        return rough_bpm
+    median = float(np.median(intervals))
+    steady = intervals[np.abs(intervals - median) <= 0.1 * median]
+    if steady.size < 6:
+        return rough_bpm
+    refined = 60.0 / float(np.mean(steady))
+    # Gdy beat tracker złapał inne tempo niż estymator (np. połowę), ufamy estymatorowi.
+    ratio = fold_tempo(refined) / fold_tempo(rough_bpm)
+    return refined if 0.94 <= ratio <= 1.06 else rough_bpm
+
+
 def _scale(value: float, low: float, high: float) -> float:
     return float(min(1.0, max(0.0, (value - low) / (high - low))))
 
@@ -98,7 +122,8 @@ def analyze_file(path: str) -> dict:
 
     onset_env = librosa.onset.onset_strength(y=y, sr=sr)
     raw_bpm = float(np.atleast_1d(librosa.feature.tempo(onset_envelope=onset_env, sr=sr, aggregate=np.median))[0])
-    bpm = fold_tempo(raw_bpm)
+    _, beat_times = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, start_bpm=raw_bpm, units="time")
+    bpm = fold_tempo(refine_tempo(beat_times, raw_bpm))
     onsets = librosa.onset.onset_detect(onset_envelope=onset_env, sr=sr, units="time")
 
     rms = librosa.feature.rms(y=y)[0]

@@ -157,3 +157,23 @@ def export_data(conn: sqlite3.Connection, user_id: str) -> dict:
         "library": {"revision": lib["revision"], "tracks": lib["tracks"], "playlists": lib["playlists"]},
         "note": "Hasło jest przechowywane wyłącznie jako skrót (scrypt) i nie jest eksportowane.",
     }
+
+
+def update_account(
+    conn: sqlite3.Connection, user_id: str, name: str | None, email: str | None, password: str | None
+) -> dict:
+    """Zmienia imię i/lub e-mail (RODO: sprostowanie danych). Zmiana e-maila wymaga hasła."""
+    row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if not row:
+        raise Unauthorized("Zaloguj się ponownie.")
+    new_name = name if name is not None else row["name"]
+    new_email = email if email is not None else row["email"]
+    if new_email.lower() != row["email"].lower():
+        if not password or not security.verify_password(password, row["password_hash"]):
+            raise ServiceError("Aby zmienić e-mail, podaj poprawne hasło.", 400)
+    try:
+        with conn:
+            conn.execute("UPDATE users SET name = ?, email = ? WHERE id = ?", (new_name, new_email, user_id))
+    except sqlite3.IntegrityError:
+        raise ServiceError("Konto z tym adresem e-mail już istnieje.", 409) from None
+    return public_user(conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())

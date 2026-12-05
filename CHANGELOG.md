@@ -1,5 +1,13 @@
 # Historia zmian
 
+## 0.8.0 — dane konta, dokładniejsze BPM, poprawki
+
+- Ustawienia → Bezpieczeństwo → „Dane konta”: zmiana imienia i adresu e-mail (`PATCH /api/auth/account`, zmiana e-maila wymaga hasła).
+- Dokładniejsze tempo: BPM liczone ze średniego odstępu między wykrytymi uderzeniami (`refine_tempo`), zamiast samej siatki `librosa.feature.tempo` (np. 117,5 zamiast 120).
+- Audycja: koniec pasma w formacie „19:00” jak godzina rozpoczęcia; przy pozycjach sekundy są mniejsze i przygaszone.
+- Szablony audycji: „4 pozycje” zamiast „4 pozycji”; poprawna odmiana „nagrania/nagrań”.
+- Naprawa: po nieudanym zapisie na koncie aplikacja ponawiała go co 0,8 s zamiast co 5 s, przez co przycisk „Spróbuj ponownie” migał.
+
 ## 0.7.0 — polityka prywatności, regulamin, dane konta
 
 - Strony „Polityka prywatności” (`#/privacy`) i „Regulamin” (`#/terms`), linki w stopce, pomocy i ustawieniach. Dane administratora i data wersji w jednym miejscu: `src/legal.ts`.

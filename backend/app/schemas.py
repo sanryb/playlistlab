@@ -68,6 +68,32 @@ class PasswordChangeIn(Model):
     new_password: Annotated[str, Field(min_length=8, max_length=128)]
 
 
+class AccountUpdateIn(Model):
+    name: Annotated[str | None, Field(default=None, min_length=1, max_length=100)] = None
+    email: Annotated[str | None, Field(default=None, max_length=254)] = None
+    password: Annotated[str | None, Field(default=None, max_length=128)] = None
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Wpisz swoje imię.")
+        return value
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip().lower()
+        if not EMAIL_RE.match(value):
+            raise ValueError("Podaj poprawny adres e-mail.")
+        return value
+
+
 class AccountDeleteIn(Model):
     password: Annotated[str, Field(min_length=1, max_length=128)]
 

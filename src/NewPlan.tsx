@@ -8,7 +8,7 @@ import {
   templateTracks,
   type RadioTemplateId,
 } from "./radioTools";
-import { formatTime, totalDuration } from "./lib";
+import { formatTime, positionsLabel, totalDuration } from "./lib";
 import { kindNames } from "./planning";
 
 export function NewPlan() {
@@ -173,7 +173,7 @@ export function NewPlan() {
                     <small>{t.detail}</small>
                     <em>
                       {t.items.length
-                        ? `${t.items.length} pozycji · ${formatTime(totalDuration(templateTracks(t.id)))}`
+                        ? `${positionsLabel(t.items.length)} · ${formatTime(totalDuration(templateTracks(t.id)))}`
                         : "Bez gotowych pozycji"}
                     </em>
                   </label>

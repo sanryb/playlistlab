@@ -172,8 +172,12 @@ export function PrivacyPage() {
           miejscu; konto, plany i sesje znikają od razu,
         </li>
         <li>
-          <strong>sprostowania</strong>, <strong>ograniczenia przetwarzania</strong>{" "}
-          i <strong>sprzeciwu</strong> — napisz na {mail},
+          <strong>sprostowania</strong> — imię i adres e-mail zmienisz w
+          Ustawieniach → Bezpieczeństwo → Dane konta,
+        </li>
+        <li>
+          <strong>ograniczenia przetwarzania</strong> i <strong>sprzeciwu</strong>{" "}
+          — napisz na {mail},
         </li>
         <li>
           <strong>skargi</strong> do Prezesa Urzędu Ochrony Danych Osobowych

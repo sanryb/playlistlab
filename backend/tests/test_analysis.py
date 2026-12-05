@@ -94,3 +94,19 @@ def test_silent_file_is_rejected(tmp_path):
     sf.write(path, np.zeros(22_050 * 5, dtype=np.float32), 22_050)
     with pytest.raises(ValueError):
         analysis.analyze_file(str(path))
+
+
+def test_refine_tempo_removes_grid_error():
+    # Uderzenia co 0,5 s (120 BPM) zaokrąglone do ramek 512 próbek, jak w librosa.
+    frame = 512 / 22_050
+    beats = np.round(np.arange(0, 30, 0.5) / frame) * frame
+    assert abs(analysis.refine_tempo(beats, 117.45) - 120) < 0.5
+
+
+def test_refine_tempo_ignores_missed_beats_and_keeps_rough_when_unsure():
+    beats = list(np.arange(0, 20, 60 / 128))
+    del beats[10]  # zgubione uderzenie
+    assert abs(analysis.refine_tempo(beats, 123.0) - 128) < 0.5
+    assert analysis.refine_tempo([0.0, 0.5, 1.0], 120.0) == 120.0  # za mało uderzeń
+    # beat tracker złapał zupełnie inne tempo (100 zamiast 120) — zostaje wynik estymatora
+    assert analysis.refine_tempo(np.arange(0, 30, 0.6), 120.0) == 120.0
