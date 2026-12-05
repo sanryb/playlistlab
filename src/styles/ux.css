@@ -1590,3 +1590,59 @@ details > div button.ux-menu-danger:hover {
 .playlist-home-item:hover .playlist-card-delete {
   transform: translateY(-3px);
 }
+
+/* Szerokie okno (pomoc): kroki w dwóch kolumnach, mniej przewijania. */
+.minimal .dialog.dialog-wide,
+.friendly .dialog.dialog-wide,
+.dialog.dialog-wide {
+  width: 920px;
+  max-width: calc(100vw - 48px);
+  padding: 32px 36px;
+}
+.dialog-wide .fl-help {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px 40px;
+  padding: 22px 0 24px 22px;
+}
+.dialog-wide .fl-help p,
+.dialog-wide .fl-help-note p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.dialog-wide .fl-help-note {
+  padding: 22px 26px;
+}
+.dialog-wide .fl-help-note h3 {
+  font-size: 15px;
+}
+.fl-help-note a {
+  color: #c2b4ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .dialog-wide .fl-help {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Ciemny, cienki pasek przewijania w oknach zamiast białego. */
+.dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff2e transparent;
+}
+.dialog::-webkit-scrollbar {
+  width: 10px;
+}
+.dialog::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dialog::-webkit-scrollbar-thumb {
+  background: #ffffff2e;
+  border-radius: 10px;
+  border: 3px solid #1a1b23;
+}
+.dialog::-webkit-scrollbar-thumb:hover {
+  background: #ffffff4d;
+}

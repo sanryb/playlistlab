@@ -3,7 +3,7 @@ import { Button, Dialog } from "./components";
 
 export function HelpDialog({ close }: { close: () => void }) {
   return (
-    <Dialog title="Jak korzystać z PlaylistLab" onClose={close}>
+    <Dialog title="Jak korzystać z PlaylistLab" onClose={close} wide>
       <ol className="fl-help">
         <li>
           <strong>Utwórz plan</strong>

@@ -37,10 +37,13 @@ export function Dialog({
   title,
   children,
   onClose,
+  wide = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  /** Szersze okno na dłuższe treści (np. pomoc). */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -89,7 +92,7 @@ export function Dialog({
     >
       <div
         ref={ref}
-        className="dialog"
+        className={"dialog" + (wide ? " dialog-wide" : "")}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dialog-title"
