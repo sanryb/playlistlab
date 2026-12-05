@@ -45,9 +45,12 @@ function audioContext() {
 /** Pomiary nagrań w tej sesji (start/koniec muzyki, wyrównanie głośności). */
 const levelsCache = new Map<string, TrackLevels>();
 const pending = new Map<string, Promise<TrackLevels | null>>();
+/** Większych plików nie mierzymy (dekodowanie całego nagrania zajęłoby dużo pamięci). */
+export const MEASURE_LIMIT = 60 * 1024 * 1024;
 function measure(id: string, file: File): Promise<TrackLevels | null> {
   const known = levelsCache.get(id);
   if (known) return Promise.resolve(known);
+  if (file.size > MEASURE_LIMIT) return Promise.resolve(null);
   if (!pending.has(id))
     pending.set(
       id,
@@ -362,8 +365,10 @@ export function Player({
       void a.play().catch(() => {});
       void leaving.current?.audio.play().catch(() => {});
     } else {
+      // Pauza w trakcie przejścia: kończymy je od razu (stary utwór znika),
+      // żeby po wznowieniu grał normalnie nowy utwór w pełnej głośności.
+      if (crossing.current) stopFade();
       a.pause();
-      leaving.current?.audio.pause();
     }
   };
   const chooseVolume = (value: number) => {

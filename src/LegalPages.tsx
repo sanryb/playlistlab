@@ -135,7 +135,8 @@ export function PrivacyPage() {
         </li>
         <li>
           <strong>Pamięć przeglądarki</strong> (localStorage): plany bez konta,
-          ustawienia wyglądu, wyświetlana nazwa, opis i zdjęcie profilu.
+          ustawienia wyglądu i odtwarzacza (głośność, długość przejścia),
+          wyświetlana nazwa, opis i zdjęcie profilu.
         </li>
         <li>
           <strong>Baza przeglądarki</strong> (IndexedDB): pliki MP3/WAV

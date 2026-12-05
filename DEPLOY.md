@@ -62,10 +62,19 @@ Mniejszy obraz bez wykrywania BPM: `docker build --build-arg WITH_AUDIO=0 -t pla
 
 ## Kopie zapasowe
 
+Ustaw `PLAYLISTLAB_BACKUP_DIR=/data/backups` — serwer sam zrobi kopię bazy raz na dobę
+i zostawi 14 najnowszych. Ręcznie (np. przed większą zmianą):
+
 ```bash
 python scripts/backup.py /data/playlistlab.db /data/backups      # w kontenerze: docker compose exec app ...
 ```
 
-Skrypt robi spójną kopię nawet w trakcie pracy serwera i zostawia 14 najnowszych. Na VPS dodaj go do
-`cron` (np. raz na dobę); na Railway/Render pobieraj kopię ręcznie albo korzystaj z ich snapshotów.
-Kopie trzymaj też poza serwerem — to dane osobowe, więc w bezpiecznym miejscu.
+Kopia jest spójna nawet w trakcie pracy serwera. Co jakiś czas pobierz kopię także poza serwer
+(dysk tego samego hostingu może się zepsuć) — to dane osobowe, więc trzymaj je w bezpiecznym miejscu.
+
+## Zabezpieczenia wbudowane w serwer
+
+- Wykrywanie BPM tylko dla zalogowanych, najwyżej 120 analiz na godzinę na konto i 2 naraz.
+- Za duże zapytania odrzucane od razu (dane planów: 6 MB, nagranie: 200 MB).
+- Logowanie: 5 nieudanych prób na 15 minut; reset hasła: 3 prośby; rejestracja: 5 kont na godzinę z jednego adresu IP.
+- Ciasteczko sesji httpOnly, przy HTTPS tylko szyfrowane (+ HSTS), ochrona przed CSRF nagłówkiem `X-PlaylistLab`.

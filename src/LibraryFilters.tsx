@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Track } from "./types";
 import { bpmOf } from "./lib";
 import { camelot, camelotKeys } from "./harmonic";
@@ -80,8 +81,22 @@ export function LibraryFilters({
   const tags = allTags(tracks),
     active = activeFilters(filters);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+  // Na telefonie filtry są schowane pod przyciskiem, żeby lista była od razu widoczna.
+  const [open, setOpen] = useState(false);
   return (
-    <div className="ux-filters" role="group" aria-label="Filtry biblioteki">
+    <div
+      className={"ux-filters" + (open ? " is-open" : "")}
+      role="group"
+      aria-label="Filtry biblioteki"
+    >
+      <button
+        type="button"
+        className="ux-filters-toggle"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Filtry{active ? ` (${active})` : ""} <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
       <div className="ux-filter-tags">
         <span className="ux-filter-label">Tagi</span>
         {tags.length ? (

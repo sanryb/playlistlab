@@ -2082,3 +2082,36 @@ details > div button.ux-menu-danger:hover {
   flex: 1 1 auto;
   min-width: 140px;
 }
+
+/* ---------- Telefon: krótsze ostrzeżenie o tonacji, zwijane filtry ---------- */
+.ux-clash-short,
+.ux-filters-toggle {
+  display: none;
+}
+@media (max-width: 760px) {
+  .ux-clash-long {
+    display: none;
+  }
+  .ux-clash-short {
+    display: inline;
+  }
+  .ux-filters {
+    padding: 10px 12px;
+  }
+  .ux-filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 6px 12px;
+    border: 1px solid var(--ux-line, #ffffff1f);
+    border-radius: 999px;
+    background: transparent;
+    color: #e3dcf0;
+    font: inherit;
+    font-size: 13px;
+  }
+  .ux-filters:not(.is-open) > :not(.ux-filters-toggle) {
+    display: none;
+  }
+}

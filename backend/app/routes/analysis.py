@@ -5,11 +5,11 @@ import tempfile
 import threading
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 
 from .. import analysis
-from ..deps import require_app_header
-from ..errors import ServiceError
+from ..deps import current_user, require_app_header
+from ..errors import ServiceError, TooManyRequests
 from ..schemas import AnalysisOut, AnalysisStatus
 
 router = APIRouter(prefix="/api/analyze", tags=["Analiza dźwięku"])
@@ -34,8 +34,14 @@ def status():
 
 
 @router.post("", response_model=AnalysisOut, dependencies=[Depends(require_app_header)])
-def analyze(file: UploadFile = File(..., description="Nagranie MP3, WAV, FLAC lub OGG")):
-    """Wykrywa tempo (BPM), energię (0–100) i tonację nagrania."""
+def analyze(
+    request: Request,
+    file: UploadFile = File(..., description="Nagranie MP3, WAV, FLAC lub OGG"),
+    user: dict = Depends(current_user),
+):
+    """Wykrywa tempo (BPM), energię (0–100) i tonację nagrania. Tylko dla zalogowanych."""
+    if not request.app.state.analysis_limiter.allowed(str(user["id"])):
+        raise TooManyRequests("Wykorzystano limit analiz na tę godzinę. Spróbuj ponownie później.")
     if _librosa_version() is None:
         raise ServiceError(
             "Analiza dźwięku jest niedostępna: na serwerze nie zainstalowano biblioteki librosa.", 503

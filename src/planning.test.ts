@@ -146,3 +146,19 @@ describe("Planer playlist i audycji", () => {
     }
   });
 });
+
+import { tidyData } from "./tidy";
+describe("Porządki po wczytaniu", () => {
+  it("kończy zawieszoną analizę i usuwa dawny przykładowy uszkodzony plik", () => {
+    const d = demoData();
+    d.tracks.push({ id: "demo-8", title: "Broken Signal.wav", artist: "", duration: 0, bpm: null, energy: null, status: "failed", size: 1, filename: "x", demo: true });
+    d.tracks[0].status = "pending";
+    d.playlists[0].trackIds.push("demo-8");
+    const t = tidyData(d);
+    expect(t.tracks.some((x) => x.id === "demo-8")).toBe(false);
+    expect(t.playlists[0].trackIds.includes("demo-8")).toBe(false);
+    expect(t.tracks.every((x) => x.status !== "pending")).toBe(true);
+    const clean = demoData();
+    expect(tidyData(clean)).toBe(clean); // bez zmian — ten sam obiekt
+  });
+});

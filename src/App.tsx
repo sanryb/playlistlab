@@ -41,7 +41,7 @@ function Avatar() {
   );
 }
 export default function App() {
-  const { playlists } = useStore();
+  const { playlists, clearStaleNotice } = useStore();
   const { preferences } = usePreferences();
   const auth = useAuth();
   const name = useDisplayName();
@@ -96,12 +96,13 @@ export default function App() {
       document.removeEventListener("keydown", onKey);
     };
   }, []);
-  // Zmiana ekranu zamyka otwarte menu.
+  // Zmiana ekranu zamyka otwarte menu i stare komunikaty.
   useEffect(() => {
+    clearStaleNotice();
     document
       .querySelectorAll<HTMLDetailsElement>("details.fl-row-options[open], details.min-more[open]")
       .forEach((d) => (d.open = false));
-  }, [pathname]);
+  }, [pathname, clearStaleNotice]);
   // After changing screens, move focus to the new content so keyboard and screen-reader users start at the top.
   const first = useRef(true);
   useEffect(() => {

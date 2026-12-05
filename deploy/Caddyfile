@@ -2,5 +2,9 @@
 # Podmień domenę na swoją; domena musi wskazywać (rekord A) na adres IP serwera.
 playlistlab.example.pl {
 	encode gzip
+	# Za duże zapytania odrzucamy już na wejściu (nagranie do analizy: 200 MB).
+	request_body {
+		max_size 210MB
+	}
 	reverse_proxy app:8000
 }

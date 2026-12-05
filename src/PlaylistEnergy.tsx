@@ -3,7 +3,7 @@ import { Button, Dialog } from "./components";
 import { useStore } from "./store";
 import type { Track } from "./types";
 import { bpmOf, fileProblem } from "./lib";
-import { useAnalysisAvailable } from "./analysis";
+import { useAnalysis } from "./analysis";
 import { api } from "./services/api";
 import { audioStore } from "./services/storage";
 import {
@@ -77,7 +77,7 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
   );
   const [error, setError] = useState("");
   // Wykrywanie przez librosę (backend). Wyniki trafiają do formularza — zapisuje je dopiero „Zapisz parametry”.
-  const available = useAnalysisAvailable();
+  const { available, needsLogin } = useAnalysis();
   const [keys, setKeys] = useState<Record<string, string>>(() =>
     Object.fromEntries(tracks.filter((t) => t.key).map((t) => [t.id, t.key!])),
   );
@@ -227,12 +227,18 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
             przy utworze, aby wskazać plik MP3/WAV.
           </p>
         )}
-        {available === false && (
-          <p className="ux-muted">
-            Automatyczne wykrywanie BPM i energii działa, gdy uruchomiony jest
-            backend z biblioteką librosa.
-          </p>
-        )}
+        {available === false &&
+          (needsLogin ? (
+            <p className="ux-muted">
+              Automatyczne wykrywanie BPM i energii działa po zalogowaniu.
+              Bez konta wpisz wartości ręcznie.
+            </p>
+          ) : (
+            <p className="ux-muted">
+              Automatyczne wykrywanie BPM i energii działa, gdy uruchomiony jest
+              backend z biblioteką librosa.
+            </p>
+          ))}
         <div className="energy-parameter-list">
           {tracks.map((t) => (
             <div

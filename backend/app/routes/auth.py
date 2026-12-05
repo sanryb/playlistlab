@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from .. import accounts, library, mailer
 from ..deps import SESSION_COOKIE, current_user, get_conn, require_app_header, session_token
+from ..errors import TooManyRequests
 from ..schemas import AccountDeleteIn, AccountUpdateIn, ResetConfirmIn, ResetRequestIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Konto"])
@@ -26,6 +27,9 @@ def _set_session_cookie(request: Request, response: Response, token: str) -> Non
 @router.post("/register", response_model=UserOut, status_code=201, dependencies=[Depends(require_app_header)])
 def register(body: RegisterIn, request: Request, response: Response, conn: sqlite3.Connection = Depends(get_conn)):
     """Zakłada konto i od razu loguje. Opcjonalnie zapisuje plany przeniesione z przeglądarki."""
+    client = request.client.host if request.client else "?"
+    if not request.app.state.register_limiter.allowed(client):
+        raise TooManyRequests("Z tego adresu założono już kilka kont. Spróbuj ponownie za godzinę.")
     user = accounts.register(conn, body.name, body.email, body.password)
     if body.library is not None:
         library.save_library(conn, user["id"], body.library.model_dump(exclude_none=True), 0)

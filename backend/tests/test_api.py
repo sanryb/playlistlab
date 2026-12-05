@@ -136,6 +136,10 @@ def test_analysis_status_and_upload(client, monkeypatch, tmp_path):
     route._version.clear()
     monkeypatch.setattr(analysis, "librosa_version", lambda: None)
     assert client.get("/api/analyze/status").json() == {"available": False, "librosa_version": None}
+    # Bez konta — odrzucone od razu (przed odebraniem pliku).
+    guest = client.post("/api/analyze", files={"file": ("a.mp3", b"ID3xxxx", "audio/mpeg")}, headers=H)
+    assert guest.status_code == 401 and "zalogowaniu" in guest.json()["detail"]
+    register(client)
     r = client.post("/api/analyze", files={"file": ("a.mp3", b"ID3xxxx", "audio/mpeg")}, headers=H)
     assert r.status_code == 503 and "librosa" in r.json()["detail"]
 
@@ -326,3 +330,32 @@ def test_library_keeps_tags_and_templates(client):
     assert [p.get("template") for p in got["playlists"]] == [None, True]
     data["tracks"][0]["tags"] = ["x" * 41]
     assert client.put("/api/library", json={**data, "revision": 1}, headers=H).status_code == 422
+
+
+
+def test_analysis_limit_per_account(client, monkeypatch):
+    from app import analysis
+    from app.accounts import LoginLimiter
+    from app.routes import analysis as route
+
+    route._version.clear()
+    monkeypatch.setattr(analysis, "librosa_version", lambda: "1.0.0")
+    monkeypatch.setattr(analysis, "analyze_file", lambda path: {"duration": 1.0, "bpm": 120.0, "energy": 50, "key": "a-moll", "key_confidence": 0.5, "analyzed_seconds": 1.0})
+    client.app.state.analysis_limiter = LoginLimiter(attempts=2, window_seconds=3600)
+    register(client)
+    send = lambda: client.post("/api/analyze", files={"file": ("a.wav", b"RIFF" + b"x" * 100, "audio/wav")}, headers=H)
+    assert [send().status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_register_limited_per_address(client):
+    codes = [register(client, f"osoba{i}@example.com").status_code for i in range(6)]
+    assert codes == [201] * 5 + [429]
+
+
+def test_too_large_requests_rejected_before_reading(client):
+    register(client)
+    huge = b"x" * (6 * 1024 * 1024 + 10)
+    r = client.put("/api/library", content=huge, headers={**H, "Content-Type": "application/json"})
+    assert r.status_code == 413 and "limit 6 MB" in r.json()["detail"]
+    r = client.post("/api/auth/login", content=b"{}", headers={**H, "Content-Type": "application/json", "Content-Length": "999999999"})
+    assert r.status_code == 413

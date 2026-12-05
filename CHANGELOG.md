@@ -1,5 +1,22 @@
 # Historia zmian
 
+## 0.13.1 — poprawki po przeglądzie
+
+Bezpieczeństwo (przed wystawieniem w internecie):
+- Wykrywanie BPM tylko dla zalogowanych (bez ciasteczka sesji zapytanie odrzucane, zanim serwer odbierze plik), najwyżej 120 analiz na godzinę na konto. Goście widzą podpowiedź, że analiza działa po zalogowaniu.
+- Limit wielkości zapytań: 6 MB (dane), 210 MB (nagranie) — za duże odrzucane od razu (`BodySizeLimit`), także w `deploy/Caddyfile`.
+- Rejestracja: najwyżej 5 kont na godzinę z jednego adresu IP.
+- Automatyczna kopia bazy raz na dobę (`PLAYLISTLAB_BACKUP_DIR`, `app/backup.py`).
+- Polityka prywatności: ustawienia odtwarzacza w pamięci przeglądarki.
+
+Poprawki:
+- Utwory przykładowe nie udają błędów; „analiza nagrania…” zawieszona po zamknięciu aplikacji kończy się po ponownym otwarciu (`src/tidy.ts`).
+- Pauza w trakcie przejścia kończy przejście — po wznowieniu gra nowy utwór normalnie.
+- Komunikaty znikają po zmianie strony (świeże, np. „Utworzono kopię”, zostają).
+- Telefon: krótkie „⚠ zgrzyt tonacji”, filtry biblioteki schowane pod przyciskiem „Filtry”.
+- Bardzo duże pliki (ponad 60 MB) nie są mierzone do przejść — oszczędność pamięci.
+- Nieaktualna podpowiedź „po odświeżeniu wskaż pliki ponownie” — pliki zapamiętuje przeglądarka.
+
 ## 0.13.0 — lepiej brzmiące przejścia
 
 - Odtwarzacz na Web Audio API: głośność zmieniana płynnie (bez „schodków”) i działająca w karcie w tle.

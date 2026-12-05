@@ -289,3 +289,19 @@ def test_backup_keeps_latest_copies(tmp_path):
     con.close()
     assert sqlite3.connect(copy).execute("select x from t").fetchone() == (42,)
     assert len(list(folder.glob("playlistlab-*.db"))) == 2
+
+
+def test_daily_backup_only_when_due(tmp_path):
+    import os
+    import sqlite3
+    from app import backup
+
+    db_file = tmp_path / "live.db"
+    sqlite3.connect(db_file).close()
+    folder = tmp_path / "kopie"
+    first = backup.backup_if_due(db_file, folder)
+    assert first and first.exists()
+    assert backup.backup_if_due(db_file, folder) is None  # dziś już była
+    old = __import__("time").time() - 25 * 3600
+    os.utime(first, (old, old))
+    assert backup.backup_if_due(db_file, folder) is not None  # minęła doba

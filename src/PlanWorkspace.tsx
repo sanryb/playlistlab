@@ -11,7 +11,7 @@ import {
   totalDuration,
 } from "./lib";
 import { audioStore, inspectAudio } from "./services/storage";
-import { checkAnalysis, useAnalysisAvailable } from "./analysis";
+import { checkAnalysis, useAnalysis } from "./analysis";
 import {
   kindNames,
   planCsv,
@@ -88,7 +88,11 @@ function SyncBadge() {
 
 /** Widok jednego planu (playlisty lub audycji) oraz biblioteki utworów. */
 export function Workspace() {
-  const analysisAvailable = useAnalysisAvailable();
+  const {
+    available: analysisAvailable,
+    guest,
+    needsLogin: analysisNeedsLogin,
+  } = useAnalysis();
   const store = useStore(),
     { id } = useParams(),
     location = useLocation(),
@@ -385,7 +389,8 @@ export function Workspace() {
           !attachId ||
           (store.tracks.find((t) => t.id === id)?.kind ?? "song") === "song",
       );
-      const analyzing = analyze.length > 0 && (await checkAnalysis());
+      // Analiza na serwerze tylko po zalogowaniu.
+      const analyzing = analyze.length > 0 && !guest && (await checkAnalysis());
       if (analyzing) store.analyzeInBackground(analyze);
       const storageNote = notSaved
         ? " Za mało miejsca w przeglądarce — " +
@@ -629,7 +634,11 @@ export function Workspace() {
                       const tr = transition(previous.get(t.id)!, t);
                       return tr.level === "clash" ? (
                         <span className="ux-clash" title={tr.label}>
-                          {" "}· ⚠ {tr.label}
+                          {" "}· ⚠{" "}
+                          <span className="ux-clash-long">{tr.label}</span>
+                          <span className="ux-clash-short" aria-hidden="true">
+                            zgrzyt tonacji
+                          </span>
                         </span>
                       ) : null;
                     })()}
@@ -1416,8 +1425,10 @@ export function Workspace() {
                 </Button>
                 <small>
                   {analysisAvailable
-                    ? "BPM, energia i tonacja wykryją się same: nagranie trafia na chwilę do serwera PlaylistLab i jest od razu usuwane. Po odświeżeniu strony wskaż pliki ponownie, by je odsłuchać."
-                    : "Nagrania nie są nigdzie wysyłane. Po odświeżeniu strony wskaż je ponownie."}
+                    ? "BPM, energia i tonacja wykryją się same: nagranie trafia na chwilę do serwera PlaylistLab i jest od razu usuwane. Pliki do odsłuchu zapamięta ta przeglądarka."
+                    : analysisNeedsLogin
+                      ? "Nagrania zostają w tej przeglądarce. Automatyczne wykrywanie BPM, energii i tonacji działa po zalogowaniu."
+                      : "Nagrania nie są nigdzie wysyłane — zapamięta je ta przeglądarka."}
                 </small>
               </section>
             </div>

@@ -12,6 +12,7 @@ import type { AppData, Playlist, Track } from "./types";
 import { audioStore } from "./services/storage";
 import { api, ApiError, type ServerLibrary } from "./services/api";
 import { useAuth } from "./auth";
+import { tidyData } from "./tidy";
 
 /** Plany gościa (bez konta) — zapisywane w tej przeglądarce. */
 const KEY = "playlistlab-demo-v1";
@@ -31,7 +32,7 @@ function readLocal(): AppData {
     const saved = localStorage.getItem(KEY);
     if (saved) {
       const d = JSON.parse(saved);
-      if (Array.isArray(d.tracks) && Array.isArray(d.playlists)) return d;
+      if (Array.isArray(d.tracks) && Array.isArray(d.playlists)) return tidyData(d);
     }
   } catch {
     /* A clean demo remains available if storage is unavailable. */
@@ -103,7 +104,16 @@ function useAppStore() {
       data: typeof next === "function" ? next(s.data) : next,
     }));
   }, []);
-  const [notice, setNotice] = useState("");
+  const [notice, setNoticeRaw] = useState("");
+  const noticeAt = useRef(0);
+  const setNotice = useCallback((message: string) => {
+    noticeAt.current = Date.now();
+    setNoticeRaw(message);
+  }, []);
+  /** Po zmianie ekranu chowamy stary komunikat (świeży — np. „Utworzono kopię” — zostaje). */
+  const clearStaleNotice = useCallback(() => {
+    if (Date.now() - noticeAt.current > 800) setNoticeRaw("");
+  }, []);
   const [syncState, setSyncState] = useState<SyncState>("local");
   const owner =
     auth.status === "user" && auth.user
@@ -134,9 +144,10 @@ function useAppStore() {
 
   const loadServerLibrary = useCallback(
     (userId: string, library: ServerLibrary) => {
-      const next = { tracks: library.tracks, playlists: library.playlists };
+      const loaded = { tracks: library.tracks, playlists: library.playlists };
       revision.current = library.revision;
-      lastSynced.current = snapshot(next);
+      lastSynced.current = snapshot(loaded);
+      const next = tidyData(loaded); // ewentualne porządki zapiszą się same
       setState({ owner: userId, data: next });
       resetHistory();
     },
@@ -491,6 +502,7 @@ function useAppStore() {
     templates: data.playlists.filter((p) => p.template),
     notice,
     notify: setNotice,
+    clearStaleNotice,
     syncState,
     retrySave: save,
     /** Plany gościa z tej przeglądarki — do przeniesienia na nowe konto. */
