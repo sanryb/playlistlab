@@ -96,16 +96,48 @@ describe("Planer playlist i audycji", () => {
     invalid.tracks[0].kind = "unknown";
     expect(() => readPlanJson(invalid)).toThrow();
   });
-  it("nie zapisuje nowych nagrań w IndexedDB", async () => {
+  it("zapisuje nagrania w IndexedDB, żeby były dostępne po ponownym uruchomieniu", async () => {
+    const saved = new Map<string, unknown>();
+    const request = (result?: unknown) => ({ result }) as any;
+    const fakeDb = {
+      close() {},
+      transaction() {
+        const tx: any = {};
+        tx.objectStore = () => ({
+          put(value: unknown, key: string) {
+            saved.set(key, value);
+            const r = request(key);
+            queueMicrotask(() => { r.onsuccess?.(); tx.oncomplete?.(); });
+            return r;
+          },
+        });
+        return tx;
+      },
+    };
     const open = vi.fn(() => {
-      throw new Error("Nie wolno zapisywać pliku w bazie.");
+      const r: any = request(fakeDb);
+      queueMicrotask(() => r.onsuccess?.());
+      return r;
     });
     vi.stubGlobal("indexedDB", { open });
     try {
       const file = new File(["sample"], "sample.wav");
-      await audioStore.put("session-test", file);
+      expect(await audioStore.put("persist-test", file)).toBe(true);
+      expect(saved.get("persist-test")).toBe(file);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("gdy zapis w przeglądarce się nie uda, nagranie działa do końca sesji", async () => {
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        throw new Error("Brak miejsca.");
+      },
+    });
+    try {
+      const file = new File(["sample"], "sample.wav");
+      expect(await audioStore.put("session-test", file)).toBe(false);
       expect(await audioStore.get("session-test")).toBe(file);
-      expect(open).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }

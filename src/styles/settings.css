@@ -412,3 +412,19 @@
     padding: 11px 14px;
   }
 }
+
+/* Nagrania zapisane w przeglądarce (Ustawienia → Aplikacja). */
+.settings-audio {
+  margin-top: 24px;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+.settings-audio .settings-note {
+  margin: 0;
+}
+.settings-audio-stats {
+  margin: 0;
+  font-size: 13px;
+  color: #d8d2e4;
+}

@@ -29,11 +29,28 @@ async function operation<T>(
     };
   });
 }
-// New files stay in memory for this session. Previously saved files remain readable.
+// Nagrania zapisują się w tej przeglądarce (IndexedDB), więc są dostępne
+// także po zamknięciu i ponownym otwarciu aplikacji. Nie trafiają na serwer.
+// Gdy zapis się nie uda (np. brak miejsca), plik działa do końca tej sesji.
 const sessionFiles = new Map<string, File>();
+let persistAsked = false;
+function askPersistence() {
+  if (persistAsked) return;
+  persistAsked = true;
+  // Prosi przeglądarkę, by nie czyściła danych przy braku miejsca.
+  void navigator.storage?.persist?.().catch(() => false);
+}
 export const audioStore = {
-  put: async (id: string, file: File) => {
+  /** Zwraca true, gdy plik zapisał się na stałe, false — tylko na tę sesję. */
+  put: async (id: string, file: File): Promise<boolean> => {
     sessionFiles.set(id, file);
+    askPersistence();
+    try {
+      await operation("readwrite", (s) => s.put(file, id));
+      return true;
+    } catch {
+      return false;
+    }
   },
   get: async (id: string) =>
     sessionFiles.get(id) ??
@@ -41,6 +58,18 @@ export const audioStore = {
   remove: async (id: string) => {
     sessionFiles.delete(id);
     await operation("readwrite", (s) => s.delete(id));
+  },
+  /** Liczba i łączny rozmiar nagrań zapisanych w tej przeglądarce. */
+  stats: async () => {
+    const files = await operation<File[]>("readonly", (s) => s.getAll());
+    return {
+      count: files.length,
+      bytes: files.reduce((sum, f) => sum + (f?.size || 0), 0),
+    };
+  },
+  clear: async () => {
+    sessionFiles.clear();
+    await operation("readwrite", (s) => s.clear());
   },
 };
 export async function inspectAudio(file: File): Promise<number> {

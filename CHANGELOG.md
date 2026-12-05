@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.6.0 — nagrania zostają, potwierdzanie usuwania
+
+- Pliki MP3/WAV zapisują się w przeglądarce (IndexedDB) i są dostępne po ponownym uruchomieniu aplikacji. Wcześniej trzymane były tylko w pamięci karty. Przeglądarka jest proszona o trwałe przechowywanie (`navigator.storage.persist`); przy braku miejsca plik działa do końca sesji i aplikacja o tym mówi.
+- Ustawienia → Aplikacja: liczba i rozmiar zapisanych nagrań, przycisk „Usuń zapisane nagrania”.
+- Okno potwierdzenia przed usunięciem utworu z planu, planu (menu ••• i kosz na okładce w „Moje plany”) oraz utworu z biblioteki.
+
 ## 0.5.0 — analiza nagrań biblioteką librosa
 
 - Backend: `POST /api/analyze` wykrywa tempo (BPM), energię (0–100) i tonację nagrania (librosa 1.x); `GET /api/analyze/status`. Plik jest usuwany zaraz po analizie, najwyżej dwie analizy naraz.

@@ -38,8 +38,10 @@ export function HelpDialog({ close }: { close: () => void }) {
         <h3>Gdzie są moje dane?</h3>
         <p>
           Bez konta plany zapisują się w tej przeglądarce, a z kontem — na
-          serwerze PlaylistLab. Pliki muzyczne nie są nigdzie przechowywane:
-          odsłuch działa tylko w bieżącej sesji.
+          serwerze PlaylistLab. Pliki muzyczne zapisują się tylko w tej
+          przeglądarce (nie na serwerze), więc nie trzeba ich wgrywać po
+          każdym uruchomieniu. Na innym urządzeniu trzeba je wskazać ponownie.
+          Możesz je usunąć w Ustawieniach → Aplikacja.
         </p>
         <p>
           Przy automatycznym wykrywaniu BPM, energii i tonacji nagranie trafia

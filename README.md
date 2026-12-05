@@ -1,6 +1,6 @@
 # PlaylistLab
 
-Aplikacja webowa do układania **playlist** i **audycji radiowych**. Dodajesz pozycje (tytuł i czas), ustawiasz kolejność, a aplikacja liczy czas, godziny emisji i przebieg energii. Muzyka nie jest nigdzie wysyłana: plany zapisują się w przeglądarce, a pliki MP3/WAV służą tylko do odsłuchu w bieżącej sesji.
+Aplikacja webowa do układania **playlist** i **audycji radiowych**. Dodajesz pozycje (tytuł i czas), ustawiasz kolejność, a aplikacja liczy czas, godziny emisji i przebieg energii. Muzyka nie jest nigdzie wysyłana: plany zapisują się w przeglądarce, a pliki MP3/WAV do odsłuchu zostają w tej przeglądarce (IndexedDB), więc nie trzeba ich wgrywać po każdym uruchomieniu.
 
 Projekt studencki. Frontend: **React 19 + TypeScript + Vite**, zwykły CSS. Backend: **Python + FastAPI + SQLite** — konta użytkowników i zapis planów na serwerze, a biblioteka **librosa** wykrywa BPM, energię i tonację nagrań.
 

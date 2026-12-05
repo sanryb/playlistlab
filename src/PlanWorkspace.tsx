@@ -293,6 +293,7 @@ export function Workspace() {
       errors: string[] = [],
       toAnalyze: { id: string; file: File }[] = [],
       targetId = plan?.id;
+    let notSaved = 0;
     try {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
@@ -302,7 +303,7 @@ export function Workspace() {
           if (problem) throw new Error(problem);
           const duration = await inspectAudio(file);
           const trackId = attachId || crypto.randomUUID();
-          await audioStore.put(trackId, file);
+          if (!(await audioStore.put(trackId, file))) notSaved++;
           toAnalyze.push({ id: trackId, file });
           if (attachId) {
             store.updateTrack(trackId, {
@@ -342,14 +343,20 @@ export function Workspace() {
       );
       const analyzing = analyze.length > 0 && (await checkAnalysis());
       if (analyzing) store.analyzeInBackground(analyze);
+      const storageNote = notSaved
+        ? " Za mało miejsca w przeglądarce — " +
+          (notSaved === 1 ? "1 nagranie działa" : notSaved + " nagrania działają") +
+          " tylko do zamknięcia aplikacji."
+        : "";
       store.notify(
-        errors.length
+        (errors.length
           ? errors.join(" · ")
           : attachId
-            ? "Plik podłączony do odsłuchu w tej sesji."
+            ? "Plik podłączony i zapisany w tej przeglądarce."
             : analyzing
               ? "Dodano pozycje. Trwa wykrywanie BPM, energii i tonacji…"
-              : "Dodano pozycje. Nagrania są dostępne tylko w tej sesji.",
+              : "Dodano pozycje. Nagrania zapisały się w tej przeglądarce.") +
+          storageNote,
       );
       if (added.length || attachId) close();
     } finally {
@@ -1177,8 +1184,9 @@ export function Workspace() {
               <section>
                 <h3>Chcesz też odsłuchiwać?</h3>
                 <p>
-                  Opcjonalnie wskaż MP3 lub WAV. Odczytamy długość. Plik
-                  zostanie w pamięci tylko na czas tej sesji.
+                  Opcjonalnie wskaż MP3 lub WAV. Odczytamy długość, a plik
+                  zapamiętamy w tej przeglądarce — nie trzeba go wgrywać
+                  ponownie.
                 </p>
                 <Button
                   secondary

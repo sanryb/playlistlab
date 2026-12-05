@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button } from "./components";
+import { Button, ConfirmDialog } from "./components";
+import { audioStore } from "./services/storage";
 import { usePreferences } from "./preferences";
 import { useAuth } from "./auth";
 import { ApiError } from "./services/api";
@@ -244,6 +245,7 @@ export function AppSettings({ logout }: { logout: () => void }) {
       {tab === "security" ? (
         <SecuritySettings />
       ) : (
+        <>
         <form
           className="settings-card fl-form"
           onSubmit={(e) => {
@@ -458,6 +460,8 @@ export function AppSettings({ logout }: { logout: () => void }) {
             Zapisz ustawienia
           </Button>
         </form>
+        {tab === "app" && <AudioStorageCard />}
+        </>
       )}
       {auth.user && (
         <section className="settings-logout">
@@ -472,5 +476,75 @@ export function AppSettings({ logout }: { logout: () => void }) {
         </section>
       )}
     </main>
+  );
+}
+
+function sizeLabel(bytes: number) {
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  if (bytes < 1024 ** 3)
+    return (bytes / 1024 ** 2).toFixed(1).replace(".", ",") + " MB";
+  return (bytes / 1024 ** 3).toFixed(2).replace(".", ",") + " GB";
+}
+
+/** Nagrania zapisane w tej przeglądarce: ile zajmują i jak je usunąć. */
+function AudioStorageCard() {
+  const [stats, setStats] = useState<{ count: number; bytes: number } | null>(
+    null,
+  );
+  const [asking, setAsking] = useState(false);
+  const [done, setDone] = useState("");
+  const refresh = () =>
+    audioStore
+      .stats()
+      .then(setStats)
+      .catch(() => setStats({ count: 0, bytes: 0 }));
+  useEffect(() => {
+    void refresh();
+  }, []);
+  return (
+    <section className="settings-card settings-audio">
+      <h2>Nagrania w tej przeglądarce</h2>
+      <p className="settings-note">
+        Pliki MP3/WAV, które dodajesz do odsłuchu, zostają w tej przeglądarce,
+        więc nie trzeba ich wgrywać po każdym uruchomieniu. Nie są wysyłane na
+        serwer — na innym urządzeniu trzeba je wskazać ponownie.
+      </p>
+      <p className="settings-audio-stats" role="status">
+        {stats === null
+          ? "Sprawdzanie…"
+          : stats.count === 0
+            ? "Brak zapisanych nagrań."
+            : `Zapisane nagrania: ${stats.count} · ${sizeLabel(stats.bytes)}`}
+      </p>
+      {done && <p className="settings-saved">{done}</p>}
+      <Button
+        secondary
+        type="button"
+        disabled={!stats?.count}
+        onClick={() => setAsking(true)}
+      >
+        Usuń zapisane nagrania
+      </Button>
+      {asking && stats && (
+        <ConfirmDialog
+          title="Usunąć zapisane nagrania?"
+          confirmLabel="Usuń nagrania"
+          onConfirm={() => {
+            void audioStore.clear().then(() => {
+              setDone("Usunięto nagrania z tej przeglądarki.");
+              void refresh();
+            });
+          }}
+          onClose={() => setAsking(false)}
+        >
+          <p>
+            Z tej przeglądarki zniknie {stats.count}{" "}
+            {stats.count === 1 ? "nagranie" : "nagrań"} (
+            {sizeLabel(stats.bytes)}). Plany i utwory zostaną — do odsłuchu
+            trzeba będzie znowu wskazać pliki.
+          </p>
+        </ConfirmDialog>
+      )}
+    </section>
   );
 }

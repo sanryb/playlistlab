@@ -91,7 +91,7 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
   async function detect(t: Track, chosen?: File) {
     const file = chosen ?? (await audioStore.get(t.id).catch(() => undefined));
     if (!file) {
-      // Brak nagrania w tej sesji — poproś o plik dla tego utworu.
+      // Brak zapisanego nagrania — poproś o plik dla tego utworu.
       pickFor.current = t.id;
       filePicker.current?.click();
       return;
@@ -222,7 +222,7 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
         )}
         {withAudio && withAudio.length === 0 && (
           <p className="ux-muted">
-            Żaden utwór nie ma podłączonego nagrania w tej sesji. Użyj „Wykryj”
+            Żaden utwór nie ma jeszcze podłączonego nagrania. Użyj „Wykryj”
             przy utworze, aby wskazać plik MP3/WAV.
           </p>
         )}

@@ -144,8 +144,8 @@ export function WelcomePage() {
             <span aria-hidden="true">⤓</span>
             <h2>Twoje dane u Ciebie</h2>
             <p>
-              Eksport do JSON i CSV. Nagrania nie są przechowywane — także przy
-              wykrywaniu BPM plik jest usuwany zaraz po analizie.
+              Eksport do JSON i CSV. Nagrania zostają w Twojej przeglądarce —
+              przy wykrywaniu BPM serwer usuwa plik zaraz po analizie.
             </p>
           </article>
         </section>
