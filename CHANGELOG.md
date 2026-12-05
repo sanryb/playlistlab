@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 0.10.0 — przygotowanie do wystawienia w internecie
+
+- Tryb produkcyjny: `PLAYLISTLAB_STATIC_DIR` sprawia, że backend podaje zbudowany frontend — aplikacja i API pod jednym adresem. Bez zbudowanego `dist/` serwer od razu zgłasza czytelny błąd.
+- Nagłówki bezpieczeństwa (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS przy HTTPS).
+- `Dockerfile` (frontend + backend w jednym obrazie, opcjonalnie bez librosa), `deploy/` z wzorem zmiennych, `docker-compose.yml` i `Caddyfile` dla własnego serwera, instrukcja `DEPLOY.md`.
+- `backend/scripts/backup.py` — spójna kopia bazy SQLite w trakcie pracy serwera, 14 ostatnich kopii.
+- `Sprawdz wersje produkcyjna.cmd` — lokalny podgląd wersji produkcyjnej na porcie 8080.
+- Reset hasła w internecie bez skonfigurowanej poczty: zamiast podpowiedzi o „oknie backendu” prośba o kontakt mailowy.
+
 ## 0.9.0 — reset hasła
 
 - „Nie pamiętasz hasła?” na stronie logowania: jednorazowy link ważny 30 minut (`POST /api/auth/reset/request`, `POST /api/auth/reset/confirm`). W bazie tylko skrót tokenu; nowy link unieważnia poprzedni, po zmianie hasła wszystkie urządzenia są wylogowane.

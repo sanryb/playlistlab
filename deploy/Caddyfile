@@ -1,0 +1,6 @@
+# Dla własnego serwera (VPS): Caddy sam załatwia certyfikat HTTPS (Let's Encrypt).
+# Podmień domenę na swoją; domena musi wskazywać (rekord A) na adres IP serwera.
+playlistlab.example.pl {
+	encode gzip
+	reverse_proxy app:8000
+}

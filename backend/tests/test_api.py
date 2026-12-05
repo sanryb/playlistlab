@@ -241,7 +241,7 @@ def _token(link):
 def test_reset_password_flow(client, outbox):
     register(client)
     client.post("/api/auth/logout", headers=H)
-    assert client.get("/api/auth/reset/info").json() == {"email_enabled": False}
+    assert client.get("/api/auth/reset/info").json() == {"email_enabled": False, "local": True}
     r = client.post("/api/auth/reset/request", json={"email": " SANDRA@example.com "}, headers=H)
     assert r.status_code == 204 and len(outbox) == 1
     to, link = outbox[0]
@@ -289,3 +289,27 @@ def test_expired_reset_link_is_rejected(client, outbox):
     conn.close()
     r = client.post("/api/auth/reset/confirm", json={"token": _token(outbox[0][1]), "new_password": "nowe-haslo-9"}, headers=H)
     assert r.status_code == 400
+
+
+def test_security_headers(client):
+    r = client.get("/api/health")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["x-frame-options"] == "DENY"
+    assert "strict-transport-security" not in r.headers  # tylko przy HTTPS
+
+
+def test_serves_built_frontend(tmp_path):
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>PlaylistLab</title>", encoding="utf-8")
+    (dist / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    with TestClient(create_app(tmp_path / "test.db", static_dir=dist)) as c:
+        assert "PlaylistLab" in c.get("/").text
+        assert c.get("/assets/app.js").status_code == 200
+        assert c.get("/api/health").json() == {"status": "ok"}  # API nadal działa
+
+
+def test_missing_frontend_build_fails_fast(tmp_path):
+    import pytest
+    with pytest.raises(RuntimeError, match="pnpm build"):
+        create_app(tmp_path / "test.db", static_dir=tmp_path / "nie-ma")

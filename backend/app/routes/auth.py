@@ -102,9 +102,9 @@ def delete_account(
 
 
 @router.get("/reset/info")
-def reset_info() -> dict:
-    """Czy link resetu idzie e-mailem (True), czy pojawia się w oknie backendu (False)."""
-    return {"email_enabled": mailer.smtp_configured()}
+def reset_info(request: Request) -> dict:
+    """Czy link resetu idzie e-mailem; ``local`` = wersja na własnym komputerze (bez HTTPS)."""
+    return {"email_enabled": mailer.smtp_configured(), "local": not request.app.state.secure_cookies}
 
 
 @router.post("/reset/request", status_code=204, dependencies=[Depends(require_app_header)])

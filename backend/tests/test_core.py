@@ -2,6 +2,7 @@
 
 import json
 import threading
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -267,3 +268,24 @@ def test_mailer_builds_polish_message():
     msg = mailer._message("a@b.pl", "Sandra", "http://x/#/reset?token=abc", 30)
     assert msg["To"] == "a@b.pl" and "nowe hasło" in msg["Subject"]
     assert "http://x/#/reset?token=abc" in msg.get_content() and "30 minut" in msg.get_content()
+
+
+def test_backup_keeps_latest_copies(tmp_path):
+    import sqlite3
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import backup as backup_script
+
+    db_file = tmp_path / "live.db"
+    con = sqlite3.connect(db_file)
+    con.execute("create table t (x)")
+    con.execute("insert into t values (42)")
+    con.commit()
+    folder = tmp_path / "kopie"
+    for i in range(3):
+        (folder).mkdir(exist_ok=True)
+        (folder / f"playlistlab-2000010{i}-000000.db").write_bytes(b"")
+    copy = backup_script.backup(db_file, folder, keep=2)
+    con.close()
+    assert sqlite3.connect(copy).execute("select x from t").fetchone() == (42,)
+    assert len(list(folder.glob("playlistlab-*.db"))) == 2

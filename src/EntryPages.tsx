@@ -10,6 +10,7 @@ import { useStore } from "./store";
 import { api, ApiError } from "./services/api";
 import { Button } from "./components";
 import { LegalFooter } from "./LegalPages";
+import { LEGAL } from "./legal";
 
 export function EntryHeader() {
   const { user } = useAuth();
@@ -365,12 +366,12 @@ export function ForgotPasswordPage() {
   const [sentTo, setSentTo] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [emailEnabled, setEmailEnabled] = useState<boolean | null>(null);
+    [info, setInfo] = useState<{ email_enabled: boolean; local?: boolean } | null>(null);
   useEffect(() => {
     api
       .resetInfo()
-      .then((r) => setEmailEnabled(r.email_enabled))
-      .catch(() => setEmailEnabled(null));
+      .then(setInfo)
+      .catch(() => setInfo(null));
   }, []);
   return (
     <div className="entry-page">
@@ -388,7 +389,14 @@ export function ForgotPasswordPage() {
                 ustawienia nowego hasła jest już w drodze. Działa 30 minut i
                 tylko raz.
               </p>
-              {emailEnabled === false && (
+              {info?.email_enabled === false && info.local === false && (
+                <div className="entry-preview-note">
+                  Wysyłka wiadomości jest chwilowo niedostępna. Napisz na{" "}
+                  <a href={`mailto:${LEGAL.contact}`}>{LEGAL.contact}</a> —
+                  pomożemy odzyskać dostęp do konta.
+                </div>
+              )}
+              {info?.email_enabled === false && info.local !== false && (
                 <div className="entry-preview-note">
                   W wersji uruchomionej na tym komputerze poczta nie jest
                   skonfigurowana, więc link pojawił się w oknie backendu

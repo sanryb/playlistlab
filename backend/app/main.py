@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import db, mailer
 from .accounts import LoginLimiter
@@ -37,10 +38,18 @@ def validation_message(exc: RequestValidationError) -> str:
     return "Nieprawidłowe dane. Sprawdź formularz i spróbuj ponownie."
 
 
-def create_app(db_path: str | Path | None = None) -> FastAPI:
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+def create_app(db_path: str | Path | None = None, static_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(
         title="PlaylistLab API",
-        version="0.9.0",
+        version="0.10.0",
         description="Konta użytkowników oraz zapis playlist i audycji radiowych.",
         docs_url="/api/docs",
         redoc_url=None,
@@ -64,6 +73,16 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         allow_headers=["Content-Type", "X-PlaylistLab"],
     )
 
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        if app.state.secure_cookies:
+            # Przeglądarka będzie łączyć się z serwisem tylko przez HTTPS.
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return response
+
     @app.exception_handler(ServiceError)
     async def service_error(_: Request, exc: ServiceError) -> JSONResponse:
         return JSONResponse(status_code=exc.status, content={"detail": exc.message})
@@ -79,4 +98,13 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(library.router)
     app.include_router(analysis.router)
+
+    # Wersja produkcyjna: ten sam serwer podaje zbudowany frontend (folder dist/),
+    # więc aplikacja i API mają jeden adres i ciasteczko sesji działa bez CORS.
+    static = static_dir or os.environ.get("PLAYLISTLAB_STATIC_DIR")
+    if static:
+        static_path = Path(static)
+        if not (static_path / "index.html").is_file():
+            raise RuntimeError(f"Brak zbudowanego frontendu w {static_path} (uruchom pnpm build).")
+        app.mount("/", StaticFiles(directory=static_path, html=True), name="frontend")
     return app

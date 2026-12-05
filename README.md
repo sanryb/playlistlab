@@ -37,6 +37,10 @@ pytest -v                         # testy logiki i API
 
 Dokumentacja API (interaktywna, z możliwością wysyłania zapytań): http://127.0.0.1:8000/api/docs. Na Windows testy uruchomisz też plikiem `backend/Uruchom testy.cmd`.
 
+## Wersja w internecie
+
+Instrukcja: [`DEPLOY.md`](DEPLOY.md). W skrócie: `Sprawdz wersje produkcyjna.cmd` pokazuje lokalnie, jak aplikacja zadziała na serwerze, a `Dockerfile` pakuje frontend i backend w jeden serwis.
+
 ## Co potrafi
 
 - **Playlisty:** dodawanie utworów ręcznie, z biblioteki lub z pliku CSV/JSON; zmiana kolejności przeciąganiem lub strzałkami; BPM i energia (0–100) każdego utworu; automatyczne układanie: BPM rosnąco/malejąco, punkt kulminacyjny, pod sen, bieganie, nocny klimat, poranek — z podglądem i cofaniem.

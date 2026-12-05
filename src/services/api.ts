@@ -121,7 +121,7 @@ export const api = {
       );
     return response.blob();
   },
-  resetInfo: () => request<{ email_enabled: boolean }>("/auth/reset/info"),
+  resetInfo: () => request<{ email_enabled: boolean; local?: boolean }>("/auth/reset/info"),
   requestReset: (email: string) =>
     request<void>("/auth/reset/request", json({ email })),
   confirmReset: (token: string, newPassword: string) =>
