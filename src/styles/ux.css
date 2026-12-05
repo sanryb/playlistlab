@@ -1646,3 +1646,40 @@ details > div button.ux-menu-danger:hover {
 .dialog::-webkit-scrollbar-thumb:hover {
   background: #ffffff4d;
 }
+
+/* Konto w menu bocznym: długi e-mail skraca się wielokropkiem, ikona ustawień obok. */
+.sidebar-account > a.sidebar-account-profile {
+  gap: 12px;
+  padding: 10px;
+}
+.sidebar-account .sidebar-account-profile > div {
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-account > a.sidebar-account-profile strong {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.sidebar-account > a.sidebar-account-profile small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+.sidebar-account .ux-gear {
+  flex: none;
+  display: block;
+  color: #8f93a6;
+  opacity: 0.8;
+  transition:
+    color 0.15s,
+    transform 0.3s;
+}
+.sidebar-account .sidebar-account-profile:hover .ux-gear {
+  color: #e7d6ff;
+  opacity: 1;
+  transform: rotate(40deg);
+}

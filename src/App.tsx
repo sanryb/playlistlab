@@ -142,15 +142,27 @@ export default function App() {
               <Avatar />
               <div>
                 <strong>{name}</strong>
-                <small>
+                <small title={auth.user?.email}>
                   {auth.user
                     ? auth.user.email
                     : "Bez konta · plany w przeglądarce"}
                 </small>
               </div>
-              <span aria-hidden="true" className="ux-gear">
-                ⚙
-              </span>
+              <svg
+                aria-hidden="true"
+                className="ux-gear"
+                viewBox="0 0 24 24"
+                width="17"
+                height="17"
+              >
+                <path
+                  d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4Z M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.4 7.4 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </Link>
             {auth.user ? (
               <button onClick={() => void logout()}>Wyloguj się</button>
