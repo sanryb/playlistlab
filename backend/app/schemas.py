@@ -149,6 +149,7 @@ class Track(Model):
     kind: Literal["song", "talk", "jingle", "ad", "break"] | None = None
     note: LongText | None = None
     key: Annotated[str, Field(max_length=20)] | None = None  # tonacja z analizy, np. "a-moll"
+    tags: list[Annotated[str, Field(min_length=1, max_length=40)]] | None = Field(default=None, max_length=20)
 
 
 class Playlist(Model):
@@ -162,6 +163,7 @@ class Playlist(Model):
     mode: Literal["playlist", "radio"] | None = None
     startsAt: Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")] | None = None
     targetSeconds: int | None = Field(default=None, ge=60, le=86_400)
+    template: bool | None = None  # szablon planu (ukryty na liście planów)
 
 
 class LibraryData(Model):

@@ -7,21 +7,23 @@ export const defaultProfile: EnergyProfile = {
   lockFirst: true,
 };
 export function demoData(): AppData {
-  const rows: [string, string, number, number, number][] = [
-    ["Midnight Current", "Nova District", 272, 122, 32],
-    ["Velvet Orbit", "Luma & Co.", 318, 124, 46],
-    ["Afterglow", "Soft Signal", 286, 125, 61],
-    ["Low Tide", "Parallel Lines", 362, 126, 82],
-    ["Neon Steps", "Nocturne Club", 340, 124, 65],
-    ["Last Train Home", "Echo Avenue", 247, 128, 42],
+  const rows: [string, string, number, number, number, string, string[]][] = [
+    ["Midnight Current", "Nova District", 272, 122, 32, "a-moll", ["deep house", "wieczór"]],
+    ["Velvet Orbit", "Luma & Co.", 318, 124, 46, "F-dur", ["deep house"]],
+    ["Afterglow", "Soft Signal", 286, 125, 61, "e-moll", ["melodic", "wieczór"]],
+    ["Low Tide", "Parallel Lines", 362, 126, 82, "fis-moll", ["melodic", "szczyt"]],
+    ["Neon Steps", "Nocturne Club", 340, 124, 65, "C-dur", ["szczyt"]],
+    ["Last Train Home", "Echo Avenue", 247, 128, 42, "d-moll", ["wieczór"]],
   ];
-  const tracks = rows.map(([title, artist, duration, bpm, energy], i) => ({
+  const tracks = rows.map(([title, artist, duration, bpm, energy, key, tags], i) => ({
     id: `demo-${i + 1}`,
     title,
     artist,
     duration,
     bpm,
     energy,
+    key,
+    tags,
     status: "ready" as const,
     size: i === 1 ? 56832819 : 10905190,
     filename: `${title}.${i === 1 ? "wav" : "mp3"}`,

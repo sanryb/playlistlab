@@ -313,3 +313,16 @@ def test_missing_frontend_build_fails_fast(tmp_path):
     import pytest
     with pytest.raises(RuntimeError, match="pnpm build"):
         create_app(tmp_path / "test.db", static_dir=tmp_path / "nie-ma")
+
+
+def test_library_keeps_tags_and_templates(client):
+    register(client)
+    data = sample_library()
+    data["tracks"][0]["tags"] = ["house", "wieczór"]
+    data["playlists"].append({**data["playlists"][0], "id": "szablon-1", "template": True})
+    assert client.put("/api/library", json={**data, "revision": 0}, headers=H).status_code == 200
+    got = client.get("/api/library").json()
+    assert got["tracks"][0]["tags"] == ["house", "wieczór"]
+    assert [p.get("template") for p in got["playlists"]] == [None, True]
+    data["tracks"][0]["tags"] = ["x" * 41]
+    assert client.put("/api/library", json={**data, "revision": 1}, headers=H).status_code == 422

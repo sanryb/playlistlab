@@ -13,6 +13,7 @@ import {
   validMetric,
   type OrderProfile,
 } from "./playlistOrdering";
+import { camelot, transitions } from "./harmonic";
 
 function EnergyChart({ tracks, label }: { tracks: Track[]; label: string }) {
   const music = tracks.filter(isMusic);
@@ -348,6 +349,14 @@ export function PlaylistEnergy({
   const changed = suggested.some((t, i) => t.id !== tracks[i].id);
   const canUndo =
     undo && tracks.map((t) => t.id).join("|") === undo.after.join("|");
+  const harmony = transitions(tracks),
+    harmonyAfter = transitions(suggested);
+  const metricName =
+    selected.metric === "bpm"
+      ? "BPM"
+      : selected.metric === "key"
+        ? "tonacji"
+        : "oceny energii";
   const average = known.length
     ? Math.round(known.reduce((sum, t) => sum + t.energy!, 0) / known.length)
     : null;
@@ -382,6 +391,13 @@ export function PlaylistEnergy({
               ? `${known.length} z ${music.length} utworów z oceną energii`
               : "Uzupełnij parametry, by zobaczyć przebieg"}
           </small>
+          {harmony.rated > 0 && (
+            <small
+              className={"ux-harmony" + (harmony.clashes ? " has-clash" : "")}
+            >
+              Przejścia harmoniczne: {harmony.good} z {harmony.rated} zgodnych
+            </small>
+          )}
         </div>
         <div className="energy-mini-chart">
           {known.length > 0 && (
@@ -433,9 +449,8 @@ export function PlaylistEnergy({
               <p>{selected.detail}</p>
               <small>
                 Układamy obecne utwory. Profil nie dobiera nowej muzyki. Pozycje
-                radiowe i utwory bez{" "}
-                {selected.metric === "bpm" ? "BPM" : "oceny energii"} zachowują
-                miejsce.
+                radiowe i utwory bez {metricName} zachowują miejsce
+                {selected.metric === "key" ? ", a pierwszy utwór otwiera playlistę" : ""}.
               </small>
             </div>
             <button
@@ -446,10 +461,11 @@ export function PlaylistEnergy({
               BPM i energia utworów →
             </button>
           </div>
-          {usable < 2 ? (
+          {usable < (selected.metric === "key" ? 3 : 2) ? (
             <p className="energy-hint">
-              Uzupełnij {selected.metric === "bpm" ? "BPM" : "energię"}{" "}
-              przynajmniej dwóch utworów, aby zaproponować kolejność.
+              {selected.metric === "key"
+                ? "Uzupełnij tonację przynajmniej trzech utworów (wykrywa ją analiza nagrania albo wybierzesz ją w opisie utworu), aby zaproponować kolejność."
+                : `Uzupełnij ${selected.metric === "bpm" ? "BPM" : "energię"} przynajmniej dwóch utworów, aby zaproponować kolejność.`}
             </p>
           ) : (
             <>
@@ -472,7 +488,12 @@ export function PlaylistEnergy({
                         {isMusic(t)
                           ? selected.metric === "bpm"
                             ? (validMetric(t, "bpm") ?? "—") + " BPM"
-                            : (validMetric(t, "energy") ?? "—") + "/100"
+                            : selected.metric === "key"
+                              ? (camelot(t.key)?.code ?? "—") +
+                                (validMetric(t, "bpm")
+                                  ? " · " + Math.round(validMetric(t, "bpm")!) + " BPM"
+                                  : "")
+                              : (validMetric(t, "energy") ?? "—") + "/100"
                           : "Stałe miejsce"}
                       </small>
                     </li>
@@ -484,7 +505,16 @@ export function PlaylistEnergy({
                   Zastosuj kolejność
                 </Button>
                 {!changed && (
-                  <small>Playlista jest już w tej kolejności.</small>
+                  <small>
+                    {selected.metric === "key"
+                      ? "Obecna kolejność ma już najpłynniejsze przejścia."
+                      : "Playlista jest już w tej kolejności."}
+                  </small>
+                )}
+                {selected.metric === "key" && changed && (
+                  <small>
+                    Zgrzyty tonacji: {harmony.clashes} → {harmonyAfter.clashes}
+                  </small>
                 )}
                 {usable < music.length && (
                   <small>

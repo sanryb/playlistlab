@@ -1689,3 +1689,242 @@ details > div button.ux-menu-danger:hover {
   font-size: 0.85em;
   opacity: 0.55;
 }
+
+/* ---------- Cofnij / ponów ---------- */
+.ux-history {
+  display: inline-flex;
+  gap: 2px;
+}
+.ux-history .fl-icon {
+  font-size: 17px;
+  width: 36px;
+  height: 36px;
+}
+.ux-history .fl-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ---------- Tonacja, tagi i przejścia w wierszach ---------- */
+.ux-camelot,
+.ux-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  line-height: 16px;
+  vertical-align: 1px;
+}
+.ux-camelot {
+  background: #7fd6bd1c;
+  color: #9fe3cf;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.ux-tag {
+  background: #ffffff0d;
+  color: #b9b3c7;
+}
+.ux-clash {
+  color: #f1c779;
+}
+.ux-harmony {
+  display: block;
+  margin-top: 2px;
+  color: #9fe3cf;
+}
+.ux-harmony.has-clash {
+  color: #f1c779;
+}
+
+/* ---------- Filtry biblioteki ---------- */
+.ux-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--ux-line);
+  border-radius: 12px;
+  background: #ffffff05;
+}
+.ux-filter-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.ux-filter-label {
+  margin-right: 4px;
+  font-size: 12px;
+  color: var(--ux-muted);
+}
+.ux-chip {
+  padding: 4px 11px;
+  border: 1px solid var(--ux-line);
+  border-radius: 999px;
+  background: transparent;
+  color: #cfc9da;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ux-chip:hover {
+  border-color: #ffffff30;
+}
+.ux-chip[aria-pressed="true"] {
+  border-color: var(--ux-accent);
+  background: #7658f52e;
+  color: #fff;
+}
+.ux-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.ux-filter-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ux-muted);
+}
+.ux-filter-row input[type="number"] {
+  width: 84px;
+}
+.ux-filter-row select {
+  min-width: 150px;
+}
+.ux-filter-row .ux-check {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 10px;
+}
+.ux-filter-row .fl-text {
+  padding-bottom: 10px;
+}
+
+/* ---------- Własne szablony ---------- */
+.ux-own-templates .ux-template {
+  padding-right: 36px;
+}
+.ux-template-delete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ux-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ux-template-delete:hover {
+  background: #f293a51f;
+  color: #f293a5;
+}
+
+/* ---------- Wydruk / PDF ---------- */
+.print-sheet {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  .print-sheet {
+    display: block;
+    font-family: "DM Sans Variable", "DM Sans", sans-serif;
+    font-size: 10.5pt;
+    color: #111;
+  }
+  .print-type {
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #555;
+  }
+  .print-sheet h1 {
+    margin: 2mm 0 1mm;
+    font-size: 20pt;
+    line-height: 1.15;
+  }
+  .print-meta {
+    margin: 0 0 2mm;
+    color: #333;
+  }
+  .print-description {
+    margin: 0 0 4mm;
+    color: #444;
+    white-space: pre-wrap;
+  }
+  .print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 3mm;
+  }
+  .print-sheet th {
+    padding: 1.5mm 2mm;
+    border-bottom: 1.5pt solid #111;
+    font-size: 8.5pt;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .print-sheet td {
+    padding: 2mm;
+    border-bottom: 0.5pt solid #bbb;
+    vertical-align: top;
+  }
+  .print-sheet tr {
+    break-inside: avoid;
+  }
+  .print-sheet td small {
+    display: block;
+    color: #555;
+    font-size: 9pt;
+  }
+  .print-num {
+    width: 7mm;
+    color: #666;
+  }
+  .print-time {
+    width: 18mm;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .print-right {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  /* Szeroka kolumna na odręczne notatki prowadzącego. */
+  .print-notes {
+    width: 32%;
+    color: #333;
+  }
+  .print-end td {
+    border-bottom: 0;
+    font-weight: 700;
+  }
+  .print-sheet footer {
+    margin-top: 6mm;
+    font-size: 8pt;
+    color: #777;
+  }
+}

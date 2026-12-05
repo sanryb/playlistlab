@@ -27,6 +27,9 @@ import { MusicArtwork } from "./MusicArtwork";
 import { PlaylistEnergy } from "./PlaylistEnergy";
 import { RadioOverview } from "./RadioOverview";
 import { HelpDialog } from "./HelpDialog";
+import { camelot, camelotKeys, transition } from "./harmonic";
+import { PrintSheet } from "./PrintSheet";
+import { LibraryFilters, matchesFilters, noFilters, parseTags, type Filters } from "./LibraryFilters";
 
 type Modal = "create" | "item" | "add" | "settings" | "export" | "help" | null;
 type Draft = {
@@ -36,6 +39,8 @@ type Draft = {
   duration: string;
   kind: ItemKind;
   note: string;
+  key: string;
+  tags: string;
 };
 const blank = (): Draft => ({
   title: "",
@@ -43,7 +48,10 @@ const blank = (): Draft => ({
   duration: "3:00",
   kind: "song",
   note: "",
+  key: "",
+  tags: "",
 });
+
 const safeName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
 
 function LocalPreview({
@@ -153,14 +161,13 @@ export function Workspace() {
   const [previewId, setPreviewId] = useState(""),
     [fileVersion, setFileVersion] = useState(0),
     [fileTarget, setFileTarget] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{
-    playlistId: string;
-    ids: string[];
-  } | null>(null);
+  /** Plan, z którego właśnie usunięto pozycję — pokazuje pasek „Cofnij”. */
+  const [removedFrom, setRemovedFrom] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [asking, setAsking] = useState<
     | { kind: "remove" | "forget"; track: Track }
     | { kind: "plan" }
+    | { kind: "template" }
     | null
   >(null);
   const importRef = useRef<HTMLInputElement>(null),
@@ -176,10 +183,46 @@ export function Workspace() {
     setModal(null);
     setFormError("");
     setQuery("");
-    setUndo(null);
+    setRemovedFrom("");
     setPreviewId("");
     setAsking(null);
   }, [location.pathname]);
+  // Ctrl+Z / Ctrl+Y (oraz Ctrl+Shift+Z) — cofanie zmian w otwartym planie.
+  const historyStep = (back: boolean) => {
+    if (!plan) return;
+    const ok = back ? store.undo(plan.id) : store.redo(plan.id);
+    setRemovedFrom("");
+    store.notify(
+      ok
+        ? back
+          ? "Cofnięto zmianę."
+          : "Przywrócono zmianę."
+        : back
+          ? "Nie ma nic do cofnięcia."
+          : "Nie ma nic do przywrócenia.",
+    );
+  };
+  const historyKey = useRef(historyStep);
+  historyKey.current = historyStep;
+  useEffect(() => {
+    if (!plan) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k !== "z" && k !== "y") return;
+      const target = e.target as HTMLElement | null;
+      // W polach tekstowych i otwartych oknach działa zwykłe cofanie przeglądarki.
+      if (
+        target?.closest("input, textarea, select, [contenteditable='true']") ||
+        document.querySelector(".modal-backdrop")
+      )
+        return;
+      e.preventDefault();
+      historyKey.current(!(k === "y" || e.shiftKey));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [plan?.id]);
   const tracks = plan ? store.playlistTracks(plan) : [];
   const total = totalDuration(tracks),
     radio = plan?.mode === "radio",
@@ -187,10 +230,14 @@ export function Workspace() {
     target = plan?.targetSeconds || 3600;
   const missing = tracks.filter((t) => t.duration <= 0).length;
   const preview = store.tracks.find((t) => t.id === previewId);
-  const filtered = store.tracks.filter((t) =>
-    (t.title + " " + t.artist)
-      .toLocaleLowerCase("pl")
-      .includes(query.toLocaleLowerCase("pl")),
+  const [filters, setFilters] = useState<Filters>(noFilters);
+  const filtered = store.tracks.filter(
+    (t) =>
+      (t.title + " " + t.artist + " " + (t.tags || []).join(" "))
+        .toLocaleLowerCase("pl")
+        .includes(query.toLocaleLowerCase("pl")) &&
+      // Filtry tagów, BPM i tonacji działają na stronie biblioteki.
+      (!library || matchesFilters(t, filters)),
   );
   function openAdd() {
     setTab("manual");
@@ -207,21 +254,25 @@ export function Workspace() {
       duration: formatTime(t.duration),
       kind: t.kind || "song",
       note: t.note || "",
+      key: t.key || "",
+      tags: (t.tags || []).join(", "),
     });
     setFormError("");
     setModal("item");
   }
   function saveOrder(ids: string[]) {
-    if (plan) store.savePlaylist({ ...plan, trackIds: ids });
+    if (!plan || ids.join("|") === plan.trackIds.join("|")) return;
+    store.remember(plan.id);
+    store.savePlaylist({ ...plan, trackIds: ids });
   }
   function reorder(from: number, to: number) {
-    setUndo(null);
+    setRemovedFrom("");
     if (plan) saveOrder(moveTrack(plan.trackIds, from, to));
   }
   function remove(tid: string) {
     if (plan) {
-      setUndo({ playlistId: plan.id, ids: [...plan.trackIds] });
       saveOrder(plan.trackIds.filter((x) => x !== tid));
+      setRemovedFrom(plan.id);
     }
   }
   function addManual(e: React.FormEvent) {
@@ -233,13 +284,17 @@ export function Workspace() {
       );
       return;
     }
+    const tags = parseTags(draft.tags);
     const patch = {
       title: draft.title.trim(),
       artist: draft.artist.trim(),
       duration,
       kind: draft.kind,
       note: draft.note,
+      key: draft.kind === "song" && draft.key ? draft.key : undefined,
+      tags: tags.length ? tags : undefined,
     };
+    if (plan) store.remember(plan.id);
     if (draft.id) store.updateTrack(draft.id, patch);
     else
       store.addTracksToPlaylist(
@@ -271,10 +326,11 @@ export function Workspace() {
         navigate("/playlist/" + next.playlist.id);
       } else {
         const next = readCsv(text);
+        if (plan) store.remember(plan.id);
         store.addTracksToPlaylist(next, plan?.id);
       }
       close();
-      setUndo(null);
+      setRemovedFrom("");
       store.notify(
         "Lista została dodana. Żadne nagrania nie zostały przesłane.",
       );
@@ -334,6 +390,7 @@ export function Workspace() {
           );
         }
       }
+      if (added.length && targetId) store.remember(targetId);
       if (added.length) store.addTracksToPlaylist(added, targetId);
       // Jeśli backend ma librosę, BPM, energia i tonacja wykryją się same w tle.
       const analyze = toAnalyze.filter(
@@ -412,7 +469,10 @@ export function Workspace() {
           />
         </label>
         <details className="fl-details">
-          <summary>Więcej szczegółów</summary>
+          <summary>
+            Więcej szczegółów{" "}
+            <span className="ux-muted">(wykonawca, tonacja, tagi, notatka)</span>
+          </summary>
           <div className="fl-form">
             <label>
               Wykonawca
@@ -420,6 +480,34 @@ export function Workspace() {
                 maxLength={500}
                 value={draft.artist}
                 onChange={(e) => setDraft({ ...draft, artist: e.target.value })}
+              />
+            </label>
+            {draft.kind === "song" && (
+              <label>
+                Tonacja <span>(do miksowania harmonicznego)</span>
+                <select
+                  value={draft.key}
+                  onChange={(e) => setDraft({ ...draft, key: e.target.value })}
+                >
+                  <option value="">Nie wiem / brak</option>
+                  {draft.key && !camelot(draft.key) && (
+                    <option value={draft.key}>{draft.key}</option>
+                  )}
+                  {camelotKeys.map((k) => (
+                    <option key={k.key} value={k.key}>
+                      {k.code} · {k.key}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label>
+              Tagi <span>(oddziel przecinkami)</span>
+              <input
+                maxLength={400}
+                value={draft.tags}
+                placeholder="np. house, wieczór, rozgrzewka"
+                onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
               />
             </label>
             <label>
@@ -449,6 +537,14 @@ export function Workspace() {
   }
 
   function rows(list: Track[], inPlan: boolean) {
+    // Poprzedni utwór muzyczny — do oceny przejścia harmonicznego.
+    const previous = new Map<string, Track>();
+    let lastSong: Track | undefined;
+    for (const t of tracks) {
+      if (t.kind && t.kind !== "song") continue;
+      if (lastSong) previous.set(t.id, lastSong);
+      lastSong = t;
+    }
     return (
       <ol className="fl-items">
         {schedule(inPlan ? tracks : list, start)
@@ -521,6 +617,27 @@ export function Workspace() {
                   {t.artist ||
                     (t.kind && t.kind !== "song" ? "" : "Bez wykonawcy")}
                   {t.note ? " · " + t.note : ""}
+                  {!radio && camelot(t.key) && (
+                    <span className="ux-camelot" title={"Tonacja: " + t.key}>
+                      {camelot(t.key)!.code}
+                    </span>
+                  )}
+                  {(t.tags || []).map((tag) => (
+                    <span key={tag} className="ux-tag">
+                      #{tag}
+                    </span>
+                  ))}
+                  {inPlan &&
+                    !radio &&
+                    previous.has(t.id) &&
+                    (() => {
+                      const tr = transition(previous.get(t.id)!, t);
+                      return tr.level === "clash" ? (
+                        <span className="ux-clash" title={tr.label}>
+                          {" "}· ⚠ {tr.label}
+                        </span>
+                      ) : null;
+                    })()}
                   {t.status === "pending" && (
                     <span className="ux-analyzing"> · analiza nagrania…</span>
                   )}
@@ -690,19 +807,24 @@ export function Workspace() {
                 <span aria-hidden="true">⤒</span>Wczytaj listę CSV
               </button>
             </div>
+            <LibraryFilters
+              tracks={store.tracks}
+              filters={filters}
+              onChange={setFilters}
+            />
             <section className="fl-list-panel">
               {filtered.length ? (
                 rows(filtered, false)
               ) : (
                 <div className="fl-empty">
                   <h2>
-                    {query
+                    {query || store.tracks.length
                       ? "Nie znaleziono pozycji"
                       : "Twoja lista jest jeszcze pusta"}
                   </h2>
                   <p>
-                    {query
-                      ? "Spróbuj innego tytułu."
+                    {query || store.tracks.length
+                      ? "Zmień wyszukiwanie albo wyczyść filtry."
                       : "Dodaj tytuł i czas — plik audio jest opcjonalny."}
                   </p>
                 </div>
@@ -787,6 +909,26 @@ export function Workspace() {
                   >
                     <span aria-hidden="true">✎</span>Edytuj plan
                   </button>
+                  <span className="ux-history" role="group" aria-label="Historia zmian">
+                    <button
+                      className="fl-icon"
+                      onClick={() => historyStep(true)}
+                      disabled={!store.canUndo(plan.id)}
+                      aria-label="Cofnij zmianę"
+                      title="Cofnij (Ctrl+Z)"
+                    >
+                      ↶
+                    </button>
+                    <button
+                      className="fl-icon"
+                      onClick={() => historyStep(false)}
+                      disabled={!store.canRedo(plan.id)}
+                      aria-label="Przywróć zmianę"
+                      title="Przywróć (Ctrl+Y)"
+                    >
+                      ↷
+                    </button>
+                  </span>
                   <button
                     className="ux-tool"
                     onClick={() => setModal("export")}
@@ -812,6 +954,23 @@ export function Workspace() {
                       •••
                     </summary>
                     <div>
+                      <button onClick={() => window.print()}>
+                        Drukuj / zapisz jako PDF
+                      </button>
+                      <button
+                        onClick={() => {
+                          const copyId = store.copyPlaylist(plan.id, {
+                            title: (plan.title + " (kopia)").slice(0, 120),
+                          });
+                          navigate("/playlist/" + copyId);
+                          store.notify("Utworzono kopię „" + plan.title + "”.");
+                        }}
+                      >
+                        Duplikuj {radio ? "audycję" : "playlistę"}
+                      </button>
+                      <button onClick={() => setAsking({ kind: "template" })}>
+                        Zapisz jako szablon…
+                      </button>
                       <button onClick={() => importRef.current?.click()}>
                         Wczytaj listę z pliku CSV/JSON
                       </button>
@@ -850,7 +1009,7 @@ export function Workspace() {
                   start={start}
                   target={target}
                   add={(ids) => {
-                    setUndo(null);
+                    setRemovedFrom("");
                     saveOrder([
                       ...plan.trackIds,
                       ...ids.filter((id) => !plan.trackIds.includes(id)),
@@ -867,7 +1026,7 @@ export function Workspace() {
                     key={plan.id}
                     tracks={tracks}
                     apply={(ids) => {
-                      setUndo(null);
+                      setRemovedFrom("");
                       saveOrder(ids);
                     }}
                   />
@@ -966,14 +1125,14 @@ export function Workspace() {
                   Uzupełnij czas {missing} pozycji.
                 </p>
               )}
-              {undo?.playlistId === plan.id && (
+              {removedFrom === plan.id && (
                 <div className="fl-undo" role="status">
                   Usunięto z planu.{" "}
                   <button
                     className="fl-text"
                     onClick={() => {
-                      saveOrder(undo.ids);
-                      setUndo(null);
+                      store.undo(plan.id);
+                      setRemovedFrom("");
                     }}
                   >
                     Cofnij
@@ -1046,6 +1205,50 @@ export function Workspace() {
           <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
         </ConfirmDialog>
       )}
+      {asking?.kind === "template" && plan && (
+        <Dialog title="Zapisz jako szablon" onClose={() => setAsking(null)}>
+          <form
+            className="fl-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const name = String(
+                new FormData(e.currentTarget).get("name") || "",
+              ).trim();
+              if (!name) return;
+              store.copyPlaylist(plan.id, { title: name, template: true });
+              setAsking(null);
+              store.notify(
+                "Zapisano szablon „" +
+                  name +
+                  "”. Wybierzesz go przy tworzeniu nowego planu.",
+              );
+            }}
+          >
+            <p className="fl-dialog-intro">
+              Szablon zapamięta kolejność, pozycje
+              {radio ? ", godzinę rozpoczęcia i długość audycji" : ""}. Plan
+              „{plan.title}” zostanie bez zmian.
+            </p>
+            <label>
+              Nazwa szablonu
+              <input
+                name="name"
+                required
+                maxLength={120}
+                defaultValue={plan.title}
+                data-autofocus
+              />
+            </label>
+            <div className="fl-modal-actions">
+              <Button type="submit">Zapisz szablon</Button>
+              <Button secondary type="button" onClick={() => setAsking(null)}>
+                Anuluj
+              </Button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+      {plan && <PrintSheet plan={plan} tracks={tracks} />}
       {preview && (
         <LocalPreview
           track={preview}
@@ -1226,6 +1429,7 @@ export function Workspace() {
               const f = new FormData(e.currentTarget);
               const title = String(f.get("title")).trim();
               if (!title) return;
+              store.remember(plan.id);
               store.savePlaylist({
                 ...plan,
                 title,
@@ -1367,7 +1571,25 @@ export function Workspace() {
               </Button>
             </section>
             <section>
-              <h3>Do arkusza lub wydruku</h3>
+              <h3>Do druku</h3>
+              <p>
+                {radio
+                  ? "Ramówka z godzinami i miejscem na notatki."
+                  : "Lista z czasami, BPM i tonacją."}{" "}
+                W oknie drukowania wybierz „Zapisz jako PDF”.
+              </p>
+              <Button
+                secondary
+                onClick={() => {
+                  close();
+                  setTimeout(() => window.print(), 50);
+                }}
+              >
+                Drukuj / PDF
+              </Button>
+            </section>
+            <section>
+              <h3>Do arkusza</h3>
               <p>CSV zawiera listę pozycji z czasami.</p>
               <Button
                 secondary

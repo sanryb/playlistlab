@@ -45,8 +45,11 @@ Instrukcja: [`DEPLOY.md`](DEPLOY.md). W skrócie: `Sprawdz wersje produkcyjna.cm
 
 - **Playlisty:** dodawanie utworów ręcznie, z biblioteki lub z pliku CSV/JSON; zmiana kolejności przeciąganiem lub strzałkami; BPM i energia (0–100) każdego utworu; automatyczne układanie: BPM rosnąco/malejąco, punkt kulminacyjny, pod sen, bieganie, nocny klimat, poranek — z podglądem i cofaniem.
 - **Audycje radiowe:** utwory, wejścia prowadzącego, jingle, reklamy i przerwy; godzina rozpoczęcia każdej pozycji, koniec pasma, czas do wypełnienia lub przekroczenie; szablony (Poranek, Nocne pasmo, Lista przebojów); „Dobierz muzykę do czasu” — zestaw utworów z biblioteki wypełniający wolny czas.
-- **Biblioteka utworów** wspólna dla wszystkich planów.
-- **Eksport** planu do JSON (do ponownego otwarcia) i CSV (do arkusza/wydruku).
+- **Miksowanie harmoniczne:** kod Camelota przy każdym utworze (z tonacji wykrytej przez analizę albo wybranej ręcznie), ostrzeżenie przy przejściu, które może zgrzytać, i profil „Harmonicznie”, który układa utwory w zgodnych tonacjach i podobnym tempie.
+- **Cofnij / ponów** zmian w planie: przyciski ↶ ↷, Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z) — kolejność, dodawanie, usuwanie, opis pozycji i ustawienia planu.
+- **Duplikowanie i szablony:** kopia planu jednym kliknięciem; „Zapisz jako szablon” — własne szablony do wyboru przy tworzeniu nowego planu (pozycje radiowe dostają własne kopie).
+- **Biblioteka utworów** wspólna dla wszystkich planów, z tagami i filtrami (tagi, zakres BPM, tonacja i tonacje zgodne).
+- **Eksport** planu do JSON (do ponownego otwarcia) i CSV (do arkusza) oraz **wydruk / PDF** — ramówka audycji z godzinami i kolumną na notatki albo lista playlisty z BPM i tonacją.
 - **Ustawienia:** nazwa, zdjęcie i opis profilu, domyślny czas audycji, zwarte listy, ograniczenie animacji.
 - Widoki dopasowane do telefonu (dolne menu).
 

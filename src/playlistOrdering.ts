@@ -1,5 +1,6 @@
 import type { Track } from "./types";
 import { bpmOf } from "./lib";
+import { camelot, harmonicOrder } from "./harmonic";
 
 export const orderProfiles = [
   {
@@ -51,10 +52,20 @@ export const orderProfiles = [
     detail: "Spokojny start i stopniowy wzrost energii.",
     metric: "energy",
   },
+  {
+    id: "harmonic",
+    name: "Harmonicznie",
+    icon: "◎",
+    detail:
+      "Kolejne utwory w zgodnych tonacjach (koło Camelota) i podobnym tempie — płynne przejścia jak u DJ-a.",
+    metric: "key",
+  },
 ] as const;
 export type OrderProfile = (typeof orderProfiles)[number]["id"];
 export const isMusic = (track: Track) => !track.kind || track.kind === "song";
-export function validMetric(track: Track, metric: "bpm" | "energy") {
+export type Metric = (typeof orderProfiles)[number]["metric"];
+export function validMetric(track: Track, metric: Metric) {
+  if (metric === "key") return camelot(track.key)?.number ?? null;
   const value = metric === "bpm" ? bpmOf(track) : track.energy;
   return value != null &&
     Number.isFinite(value) &&
@@ -75,6 +86,7 @@ function target(profile: OrderProfile, i: number, length: number) {
 }
 /** Unknown values and spoken/radio segments remain in their exact slots. */
 export function orderPlaylist(tracks: Track[], profile: OrderProfile): Track[] {
+  if (profile === "harmonic") return harmonicOrder(tracks);
   const metric = orderProfiles.find((p) => p.id === profile)!.metric;
   const slots = tracks
     .map((track, index) => ({

@@ -1,5 +1,14 @@
 # Historia zmian
 
+## 0.11.0 — miksowanie harmoniczne, wydruk, cofanie, szablony, tagi
+
+- Miksowanie harmoniczne (`src/harmonic.ts`): polskie nazwy tonacji → kody Camelota, ocena przejść (tonacja + tempo, także połowa/podwójne tempo), ostrzeżenia w wierszach, podsumowanie w panelu energii i nowy profil „Harmonicznie”. Tonację można też wybrać ręcznie w opisie utworu.
+- Wydruk / PDF (`src/PrintSheet.tsx`): ramówka audycji z godzinami, końcem audycji i kolumną na notatki; playlista z BPM i tonacją. Menu ••• i okno „Pobierz”.
+- Cofnij / ponów w planie: przyciski ↶ ↷, Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z (do 50 kroków na plan; w polach tekstowych działa zwykłe cofanie przeglądarki).
+- Duplikowanie planu i własne szablony (`Playlist.template`) — wybór w „Nowy plan”, usuwanie szablonu; pozycje radiowe kopiowane osobno.
+- Tagi utworów (`Track.tags`) i filtry biblioteki: tagi, zakres BPM, tonacja (opcjonalnie z tonacjami zgodnymi). Wyszukiwarka szuka też po tagach.
+- Serwer zapisuje nowe pola (`tags`, `template`); przykładowe dane mają tonacje i tagi.
+
 ## 0.10.0 — przygotowanie do wystawienia w internecie
 
 - Tryb produkcyjny: `PLAYLISTLAB_STATIC_DIR` sprawia, że backend podaje zbudowany frontend — aplikacja i API pod jednym adresem. Bez zbudowanego `dist/` serwer od razu zgłasza czytelny błąd.

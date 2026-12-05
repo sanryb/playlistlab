@@ -17,6 +17,8 @@ export type Track = {
   /** Tonacja wykryta przez analizę (np. "a-moll"). */
   key?: string;
   note?: string;
+  /** Własne etykiety, np. „house”, „wieczór” — do filtrowania w bibliotece. */
+  tags?: string[];
 };
 export type EnergyProfile = {
   kind: "rising" | "steady" | "wave";
@@ -36,5 +38,7 @@ export type Playlist = {
   mode?: "playlist" | "radio";
   startsAt?: string;
   targetSeconds?: number;
+  /** Szablon — ukryty na liście planów, do wyboru przy tworzeniu nowego. */
+  template?: boolean;
 };
 export type AppData = { tracks: Track[]; playlists: Playlist[] };

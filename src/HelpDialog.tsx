@@ -24,14 +24,18 @@ export function HelpDialog({ close }: { close: () => void }) {
           <strong>Ustaw kolejność</strong>
           <p>
             Przeciągnij wiersz albo użyj strzałek ↑ ↓. Czas i godziny
-            przeliczają się same.
+            przeliczają się same. Pomyłkę cofniesz przyciskiem ↶ albo Ctrl+Z
+            (ponownie: Ctrl+Y). Profil „Harmonicznie” układa utwory w
+            zgodnych tonacjach (koło Camelota, np. 8A → 9A).
           </p>
         </li>
         <li>
           <strong>Pobierz kopię</strong>
           <p>
-            Przycisk „Pobierz” zapisze plan jako JSON (do ponownego otwarcia)
-            lub CSV (do arkusza i wydruku).
+            Przycisk „Pobierz” zapisze plan jako JSON (do ponownego otwarcia),
+            CSV (do arkusza) albo wydrukuje go — w oknie drukowania wybierz
+            „Zapisz jako PDF”. W menu ••• zduplikujesz plan albo zapiszesz go
+            jako szablon na kolejne audycje.
           </p>
         </li>
       </ol>

@@ -1,5 +1,5 @@
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Button } from "./components";
+import { Button, ConfirmDialog } from "./components";
 import { useStore } from "./store";
 import { usePreferences } from "./preferences";
 import { useEffect, useRef, useState } from "react";
@@ -15,12 +15,19 @@ export function NewPlan() {
   const { preferences } = usePreferences();
   const [formError, setFormError] = useState("");
   const [template, setTemplate] = useState<RadioTemplateId>("empty");
+  /** Własny szablon użytkownika (id) albo "" — bez szablonu. */
+  const [own, setOwn] = useState("");
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const selectedTemplate = radioTemplates.find((t) => t.id === template)!;
   const [params, setParams] = useSearchParams(),
     navigate = useNavigate(),
     store = useStore();
   const mode = params.get("mode"),
     selected = mode === "radio" || mode === "playlist";
+  const ownTemplates = store.templates.filter(
+    (t) => (t.mode || "playlist") === mode,
+  );
+  const ownSelected = ownTemplates.find((t) => t.id === own);
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (selected) titleRef.current?.focus({ preventScroll: false });
@@ -91,6 +98,17 @@ export function NewPlan() {
               );
               return;
             }
+            if (ownSelected) {
+              const id = store.copyPlaylist(ownSelected.id, {
+                title,
+                template: false,
+                ...(mode === "radio"
+                  ? { startsAt, targetSeconds: minutes * 60 }
+                  : {}),
+              });
+              navigate("/playlist/" + id);
+              return;
+            }
             const items = mode === "radio" ? templateTracks(template) : [];
             if (totalDuration(items) > minutes * 60 && mode === "radio") {
               setFormError(
@@ -115,6 +133,8 @@ export function NewPlan() {
             Nazwa
             <input
               ref={titleRef}
+              key={own}
+              defaultValue={ownSelected?.title}
               name="title"
               required
               maxLength={120}
@@ -125,6 +145,70 @@ export function NewPlan() {
               }
             />
           </label>
+          {ownTemplates.length > 0 && (
+            <fieldset className="ux-templates ux-own-templates">
+              <legend>
+                Twoje szablony <span>(opcjonalnie)</span>
+              </legend>
+              <div className="ux-template-grid">
+                <label
+                  className={"ux-template" + (own === "" ? " is-selected" : "")}
+                >
+                  <input
+                    type="radio"
+                    name="own"
+                    checked={own === ""}
+                    onChange={() => setOwn("")}
+                  />
+                  <strong>Bez własnego szablonu</strong>
+                  <small>
+                    {mode === "radio"
+                      ? "Pusta audycja albo gotowy szablon poniżej."
+                      : "Pusta playlista."}
+                  </small>
+                </label>
+                {ownTemplates.map((t) => {
+                  const items = store.playlistTracks(t);
+                  return (
+                    <label
+                      key={t.id}
+                      className={
+                        "ux-template" + (own === t.id ? " is-selected" : "")
+                      }
+                    >
+                      <input
+                        type="radio"
+                        name="own"
+                        checked={own === t.id}
+                        onChange={() => {
+                          setOwn(t.id);
+                          setTemplate("empty");
+                        }}
+                      />
+                      <strong>{t.title}</strong>
+                      <small>{t.description || (mode === "radio" ? `Start ${t.startsAt || "18:00"}` : "Twoja playlista")}</small>
+                      <em>
+                        {positionsLabel(items.length)} ·{" "}
+                        {formatTime(totalDuration(items))}
+                      </em>
+                      <button
+                        type="button"
+                        className="ux-template-delete"
+                        aria-label={"Usuń szablon " + t.title}
+                        title="Usuń szablon"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          setDeleting({ id: t.id, title: t.title });
+                        }}
+                      >
+                        ×
+                      </button>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           {mode === "radio" && (
             <div className="fl-form-grid">
               <label>
@@ -133,7 +217,8 @@ export function NewPlan() {
                   type="time"
                   name="start"
                   required
-                  defaultValue={preferences.radioStart}
+                  key={"s" + own}
+                  defaultValue={ownSelected?.startsAt || preferences.radioStart}
                 />
               </label>
               <label>
@@ -144,12 +229,17 @@ export function NewPlan() {
                   required
                   min="1"
                   max="1440"
-                  defaultValue={preferences.radioMinutes}
+                  key={"m" + own}
+                  defaultValue={
+                    ownSelected?.targetSeconds
+                      ? ownSelected.targetSeconds / 60
+                      : preferences.radioMinutes
+                  }
                 />
               </label>
             </div>
           )}
-          {mode === "radio" && (
+          {mode === "radio" && !ownSelected && (
             <fieldset className="ux-templates">
               <legend>
                 Szablon na start <span>(opcjonalnie)</span>
@@ -217,6 +307,22 @@ export function NewPlan() {
             </Link>
           </div>
         </form>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Usunąć szablon?"
+          confirmLabel="Usuń szablon"
+          onConfirm={() => {
+            store.deletePlaylist(deleting.id);
+            if (own === deleting.id) setOwn("");
+          }}
+          onClose={() => setDeleting(null)}
+        >
+          <p>
+            Szablon „{deleting.title}” zniknie z listy. Plany utworzone z niego
+            zostaną bez zmian.
+          </p>
+        </ConfirmDialog>
       )}
     </main>
   );

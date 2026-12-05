@@ -42,6 +42,52 @@ function readLocal(): AppData {
 const snapshot = (d: AppData) =>
   JSON.stringify({ tracks: d.tracks, playlists: d.playlists });
 
+/** Stan jednego planu do cofania: sam plan i opisy jego pozycji. */
+type PlanSnap = { playlist: Playlist; tracks: Track[] };
+const HISTORY_LIMIT = 50;
+/** Pola pozycji, które zmienia użytkownik (wykryte BPM i energia nie są cofane). */
+const EDITABLE = ["title", "artist", "duration", "kind", "note", "tags", "key", "manualBpm"] as const;
+function planSnap(d: AppData, playlistId: string): PlanSnap | null {
+  const playlist = d.playlists.find((p) => p.id === playlistId);
+  if (!playlist) return null;
+  return {
+    playlist,
+    tracks: d.tracks.filter((t) => playlist.trackIds.includes(t.id)),
+  };
+}
+const sameSnap = (a: PlanSnap, b: PlanSnap) =>
+  JSON.stringify([a.playlist.title, a.playlist.description, a.playlist.trackIds, a.playlist.mode, a.playlist.startsAt, a.playlist.targetSeconds, a.tracks]) ===
+  JSON.stringify([b.playlist.title, b.playlist.description, b.playlist.trackIds, b.playlist.mode, b.playlist.startsAt, b.playlist.targetSeconds, b.tracks]);
+function applySnap(d: AppData, snap: PlanSnap): AppData {
+  const byId = new Map(snap.tracks.map((t) => [t.id, t]));
+  const known = new Set(d.tracks.map((t) => t.id));
+  return {
+    tracks: [
+      ...d.tracks.map((t) => {
+        const old = byId.get(t.id);
+        if (!old) return t;
+        const next: Record<string, unknown> = { ...t };
+        for (const field of EDITABLE) {
+          if (old[field] === undefined) delete next[field];
+          else next[field] = old[field];
+        }
+        return next as Track;
+      }),
+      // Pozycja usunięta w międzyczasie z biblioteki wraca razem z planem.
+      ...snap.tracks.filter((t) => !known.has(t.id)),
+    ],
+    playlists: d.playlists.map((p) =>
+      p.id === snap.playlist.id
+        ? {
+            ...snap.playlist,
+            version: p.version + 1,
+            updated: new Date().toISOString(),
+          }
+        : p,
+    ),
+  };
+}
+
 function useAppStore() {
   const auth = useAuth();
   // Dane zawsze razem z właścicielem ("guest" albo id konta) — dzięki temu
@@ -76,14 +122,25 @@ function useAppStore() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { sessionExpired } = auth;
 
+  // Historia zmian planów (Cofnij / Ponów) — osobno dla każdego planu, tylko w tej sesji.
+  const past = useRef<Record<string, PlanSnap[]>>({}),
+    future = useRef<Record<string, PlanSnap[]>>({});
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const resetHistory = useCallback(() => {
+    past.current = {};
+    future.current = {};
+    setHistoryVersion((v) => v + 1);
+  }, []);
+
   const loadServerLibrary = useCallback(
     (userId: string, library: ServerLibrary) => {
       const next = { tracks: library.tracks, playlists: library.playlists };
       revision.current = library.revision;
       lastSynced.current = snapshot(next);
       setState({ owner: userId, data: next });
+      resetHistory();
     },
-    [],
+    [resetHistory],
   );
 
   const save = useCallback(async () => {
@@ -150,6 +207,7 @@ function useAppStore() {
     clearTimeout(timer.current);
     lastSynced.current = null;
     if (auth.status === "guest") {
+      resetHistory();
       setState({ owner: "guest", data: readLocal() });
       setSyncState("local");
       return;
@@ -180,7 +238,7 @@ function useAppStore() {
     return () => {
       active = false;
     };
-  }, [auth.status, auth.user?.id, loadServerLibrary, sessionExpired]);
+  }, [auth.status, auth.user?.id, loadServerLibrary, sessionExpired, resetHistory]);
 
   // Zapis: gość → localStorage od razu; konto → serwer po krótkiej przerwie w edycji.
   useEffect(() => {
@@ -353,12 +411,84 @@ function useAppStore() {
       ...d,
       playlists: d.playlists.filter((p) => p.id !== id),
     }));
+  /** Zapamiętaj stan planu przed zmianą (wywołuj tuż przed edycją). */
+  const remember = (playlistId: string) => {
+    const snap = planSnap(dataRef.current, playlistId);
+    if (!snap) return;
+    const list = (past.current[playlistId] ||= []);
+    if (list.length && sameSnap(list[list.length - 1], snap)) return;
+    list.push(snap);
+    if (list.length > HISTORY_LIMIT) list.shift();
+    future.current[playlistId] = [];
+    setHistoryVersion((v) => v + 1);
+  };
+  const step = (playlistId: string, back: boolean) => {
+    const from = back ? past : future,
+      to = back ? future : past;
+    const current = planSnap(dataRef.current, playlistId);
+    const list = from.current[playlistId] || [];
+    // Pomijamy wpisy identyczne z obecnym stanem (np. zmiana, która nic nie zmieniła).
+    while (list.length && current && sameSnap(list[list.length - 1], current))
+      list.pop();
+    const target = list.pop();
+    if (!target || !current) return false;
+    (to.current[playlistId] ||= []).push(current);
+    setData((d) => applySnap(d, target));
+    setHistoryVersion((v) => v + 1);
+    return true;
+  };
+  const canUndo = (playlistId: string) => {
+    const current = planSnap(data, playlistId);
+    return (past.current[playlistId] || []).some(
+      (s) => !current || !sameSnap(s, current),
+    );
+  };
+  const canRedo = (playlistId: string) =>
+    (future.current[playlistId] || []).length > 0;
+
+  /** Kopia planu (albo szablon). Utwory są wspólne z biblioteką, a pozycje
+   *  radiowe (wejścia, jingle, reklamy) dostają własne kopie, żeby edycja
+   *  notatek w nowym planie nie zmieniała starego. */
+  const copyPlaylist = (
+    sourceId: string,
+    options: Partial<Pick<Playlist, "title" | "template" | "startsAt" | "targetSeconds">>,
+  ) => {
+    const id = crypto.randomUUID();
+    setData((d) => {
+      const source = d.playlists.find((p) => p.id === sourceId);
+      if (!source) return d;
+      const clones: Track[] = [];
+      const trackIds = source.trackIds.map((tid) => {
+        const t = d.tracks.find((x) => x.id === tid);
+        if (!t || !t.kind || t.kind === "song") return tid;
+        const copy = { ...t, id: crypto.randomUUID() };
+        clones.push(copy);
+        return copy.id;
+      });
+      const copy: Playlist = {
+        ...source,
+        ...options,
+        id,
+        trackIds,
+        template: options.template || undefined,
+        version: 1,
+        updated: new Date().toISOString(),
+      };
+      return { tracks: [...d.tracks, ...clones], playlists: [copy, ...d.playlists] };
+    });
+    return id;
+  };
+
   const playlistTracks = (playlist: Playlist) =>
     playlist.trackIds
       .map((id) => data.tracks.find((t) => t.id === id))
       .filter((t): t is Track => !!t);
+  void historyVersion;
   return {
     ...data,
+    /** Plany (bez szablonów). */
+    playlists: data.playlists.filter((p) => !p.template),
+    templates: data.playlists.filter((p) => p.template),
     notice,
     notify: setNotice,
     syncState,
@@ -374,6 +504,12 @@ function useAppStore() {
     createPlaylist,
     deletePlaylist,
     playlistTracks,
+    remember,
+    undo: (playlistId: string) => step(playlistId, true),
+    redo: (playlistId: string) => step(playlistId, false),
+    canUndo,
+    canRedo,
+    copyPlaylist,
   };
 }
 type Store = ReturnType<typeof useAppStore>;
