@@ -68,6 +68,23 @@ class PasswordChangeIn(Model):
     new_password: Annotated[str, Field(min_length=8, max_length=128)]
 
 
+class ResetRequestIn(Model):
+    email: Annotated[str, Field(max_length=254)]
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not EMAIL_RE.match(value):
+            raise ValueError("Podaj poprawny adres e-mail.")
+        return value
+
+
+class ResetConfirmIn(Model):
+    token: Annotated[str, Field(min_length=1, max_length=200)]
+    new_password: Annotated[str, Field(min_length=8, max_length=128)]
+
+
 class AccountUpdateIn(Model):
     name: Annotated[str | None, Field(default=None, min_length=1, max_length=100)] = None
     email: Annotated[str | None, Field(default=None, max_length=254)] = None

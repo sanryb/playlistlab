@@ -225,3 +225,67 @@ def test_update_email_taken_and_validation(client):
     assert client.patch("/api/auth/account", json={"email": "zly"}, headers=H).status_code == 422
     assert client.patch("/api/auth/account", json={"name": "   "}, headers=H).status_code == 422
     assert client.patch("/api/auth/account", json={"name": "X"}).status_code == 403
+
+
+@pytest.fixture
+def outbox(client):
+    sent = []
+    client.app.state.send_reset_link = lambda to, name, link, minutes: sent.append((to, link))
+    return sent
+
+
+def _token(link):
+    return link.split("token=", 1)[1]
+
+
+def test_reset_password_flow(client, outbox):
+    register(client)
+    client.post("/api/auth/logout", headers=H)
+    assert client.get("/api/auth/reset/info").json() == {"email_enabled": False}
+    r = client.post("/api/auth/reset/request", json={"email": " SANDRA@example.com "}, headers=H)
+    assert r.status_code == 204 and len(outbox) == 1
+    to, link = outbox[0]
+    assert to == "sandra@example.com" and link.startswith("http://127.0.0.1:5175/#/reset?token=")
+    short = client.post("/api/auth/reset/confirm", json={"token": _token(link), "new_password": "krotkie"}, headers=H)
+    assert short.status_code == 422
+    ok = client.post("/api/auth/reset/confirm", json={"token": _token(link), "new_password": "nowe-haslo-9"}, headers=H)
+    assert ok.status_code == 204
+    again = client.post("/api/auth/reset/confirm", json={"token": _token(link), "new_password": "inne-haslo-9"}, headers=H)
+    assert again.status_code == 400 and "wygasł" in again.json()["detail"]
+    old = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "dlugie-haslo"}, headers=H)
+    new = client.post("/api/auth/login", json={"email": "sandra@example.com", "password": "nowe-haslo-9"}, headers=H)
+    assert old.status_code == 401 and new.status_code == 200
+
+
+def test_reset_does_not_reveal_accounts_and_is_limited(client, outbox):
+    r = client.post("/api/auth/reset/request", json={"email": "nikt@example.com"}, headers=H)
+    assert r.status_code == 204 and outbox == []  # ta sama odpowiedź, ale nic nie wysłano
+    register(client)
+    for _ in range(5):
+        assert client.post("/api/auth/reset/request", json={"email": "sandra@example.com"}, headers=H).status_code == 204
+    assert len(outbox) == 3  # limit 3 próśb na 15 minut
+    assert client.post("/api/auth/reset/request", json={"email": "sandra@example.com"}).status_code == 403
+
+
+def test_new_reset_link_invalidates_old_one_and_logs_out_devices(client, outbox):
+    register(client)  # zalogowane urządzenie
+    client.post("/api/auth/reset/request", json={"email": "sandra@example.com"}, headers=H)
+    client.post("/api/auth/reset/request", json={"email": "sandra@example.com"}, headers=H)
+    first, second = _token(outbox[0][1]), _token(outbox[1][1])
+    bad = client.post("/api/auth/reset/confirm", json={"token": first, "new_password": "nowe-haslo-9"}, headers=H)
+    assert bad.status_code == 400
+    assert client.post("/api/auth/reset/confirm", json={"token": second, "new_password": "nowe-haslo-9"}, headers=H).status_code == 204
+    assert client.get("/api/auth/me").status_code == 401  # sesja z rejestracji wylogowana
+
+
+def test_expired_reset_link_is_rejected(client, outbox):
+    register(client)
+    client.post("/api/auth/reset/request", json={"email": "sandra@example.com"}, headers=H)
+    from app import db as dbmod
+
+    conn = dbmod.connect(client.app.state.db_path)
+    with conn:
+        conn.execute("UPDATE password_resets SET expires_at = '2000-01-01T00:00:00+00:00'")
+    conn.close()
+    r = client.post("/api/auth/reset/confirm", json={"token": _token(outbox[0][1]), "new_password": "nowe-haslo-9"}, headers=H)
+    assert r.status_code == 400

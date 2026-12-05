@@ -250,3 +250,20 @@ def test_old_database_gets_terms_column(tmp_path):
     conn = db.connect(path)
     row = conn.execute("SELECT email, terms_version FROM users").fetchone()
     assert row["email"] == "a@b.pl" and row["terms_version"] is None
+
+
+def test_mailer_prints_link_without_smtp(monkeypatch, capsys):
+    from app import mailer
+
+    monkeypatch.delenv("PLAYLISTLAB_SMTP_HOST", raising=False)
+    mailer.send_reset_link("a@b.pl", "A", "http://x/#/reset?token=abc", 30)
+    out = capsys.readouterr().out
+    assert "http://x/#/reset?token=abc" in out and "a@b.pl" in out
+
+
+def test_mailer_builds_polish_message():
+    from app import mailer
+
+    msg = mailer._message("a@b.pl", "Sandra", "http://x/#/reset?token=abc", 30)
+    assert msg["To"] == "a@b.pl" and "nowe hasło" in msg["Subject"]
+    assert "http://x/#/reset?token=abc" in msg.get_content() and "30 minut" in msg.get_content()

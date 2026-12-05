@@ -8,7 +8,12 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { useStore } from "./store";
-import { AccountPage, WelcomePage } from "./EntryPages";
+import {
+  AccountPage,
+  ForgotPasswordPage,
+  ResetPasswordPage,
+  WelcomePage,
+} from "./EntryPages";
 import { MusicArtwork } from "./MusicArtwork";
 import { PlaylistHome } from "./PlaylistHome";
 import { NewPlan } from "./NewPlan";
@@ -47,7 +52,15 @@ export default function App() {
     await auth.logout().catch(() => undefined);
     navigate("/", { replace: true, state: { loggedOut: true } });
   };
-  const entry = ["/", "/login", "/register", "/privacy", "/terms"].includes(
+  const entry = [
+    "/",
+    "/login",
+    "/register",
+    "/forgot",
+    "/reset",
+    "/privacy",
+    "/terms",
+  ].includes(
     pathname,
   );
   const plansActive =
@@ -217,6 +230,8 @@ export default function App() {
             path="/register"
             element={<AccountPage key="register" register />}
           />
+          <Route path="/forgot" element={<ForgotPasswordPage />} />
+          <Route path="/reset" element={<ResetPasswordPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/playlists" element={<StartPlan />} />

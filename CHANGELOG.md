@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.9.0 — reset hasła
+
+- „Nie pamiętasz hasła?” na stronie logowania: jednorazowy link ważny 30 minut (`POST /api/auth/reset/request`, `POST /api/auth/reset/confirm`). W bazie tylko skrót tokenu; nowy link unieważnia poprzedni, po zmianie hasła wszystkie urządzenia są wylogowane.
+- Odpowiedź nie zdradza, czy konto istnieje; najwyżej 3 prośby na adres w ciągu 15 minut.
+- Wysyłka e-mailem po ustawieniu zmiennych `PLAYLISTLAB_SMTP_*`; bez nich (wersja lokalna) link pojawia się w oknie backendu. Adres w linku: `PLAYLISTLAB_APP_URL`.
+
 ## 0.8.0 — dane konta, dokładniejsze BPM, poprawki
 
 - Ustawienia → Bezpieczeństwo → „Dane konta”: zmiana imienia i adresu e-mail (`PATCH /api/auth/account`, zmiana e-maila wymaga hasła).

@@ -1,8 +1,13 @@
-import { useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { useAuth } from "./auth";
 import { useStore } from "./store";
-import { ApiError } from "./services/api";
+import { api, ApiError } from "./services/api";
 import { Button } from "./components";
 import { LegalFooter } from "./LegalPages";
 
@@ -284,6 +289,11 @@ export function AccountPage({ register = false }: { register?: boolean }) {
                 placeholder={register ? "Minimum 8 znaków" : "Twoje hasło"}
               />
             </label>
+            {!register && (
+              <Link to="/forgot" className="entry-forgot">
+                Nie pamiętasz hasła?
+              </Link>
+            )}
             {register && (
               <label>
                 Powtórz hasło
@@ -345,6 +355,221 @@ export function AccountPage({ register = false }: { register?: boolean }) {
         <Link to="/playlists" className="entry-guest">
           Korzystaj bez konta →
         </Link>
+      </main>
+    </div>
+  );
+}
+
+/** „Nie pamiętam hasła” — prośba o link do ustawienia nowego hasła. */
+export function ForgotPasswordPage() {
+  const [sentTo, setSentTo] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [emailEnabled, setEmailEnabled] = useState<boolean | null>(null);
+  useEffect(() => {
+    api
+      .resetInfo()
+      .then((r) => setEmailEnabled(r.email_enabled))
+      .catch(() => setEmailEnabled(null));
+  }, []);
+  return (
+    <div className="entry-page">
+      <EntryHeader />
+      <main id="main" className="entry-auth">
+        <section className="entry-card">
+          <span className="ux-auth-mark" aria-hidden="true">
+            ≋
+          </span>
+          <h1>Nie pamiętasz hasła?</h1>
+          {sentTo ? (
+            <div className="entry-reset-done" role="status">
+              <p className="entry-subtitle">
+                Jeśli konto <strong>{sentTo}</strong> istnieje, link do
+                ustawienia nowego hasła jest już w drodze. Działa 30 minut i
+                tylko raz.
+              </p>
+              {emailEnabled === false && (
+                <div className="entry-preview-note">
+                  W wersji uruchomionej na tym komputerze poczta nie jest
+                  skonfigurowana, więc link pojawił się w oknie backendu
+                  (czarne okno „PlaylistLab - backend”). Skopiuj go do
+                  przeglądarki.
+                </div>
+              )}
+              <Link to="/login" className="button">
+                Wróć do logowania
+              </Link>
+              <button
+                type="button"
+                className="fl-text"
+                onClick={() => setSentTo("")}
+              >
+                Nie dotarło? Wyślij jeszcze raz
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="entry-subtitle">
+                Podaj adres e-mail konta — wyślemy link do ustawienia nowego
+                hasła.
+              </p>
+              <form
+                className="fl-form entry-form"
+                aria-busy={busy}
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  const email = String(
+                    new FormData(e.currentTarget).get("email") || "",
+                  ).trim();
+                  setBusy(true);
+                  setError("");
+                  try {
+                    await api.requestReset(email);
+                    setSentTo(email);
+                  } catch (err) {
+                    setError(
+                      err instanceof ApiError
+                        ? err.message
+                        : "Coś poszło nie tak. Spróbuj ponownie.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                <label>
+                  E-mail
+                  <input
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    placeholder="ty@przyklad.pl"
+                  />
+                </label>
+                {error && (
+                  <p role="alert" className="fl-error">
+                    {error}
+                  </p>
+                )}
+                <Button type="submit" disabled={busy}>
+                  {busy ? "Wysyłam…" : "Wyślij link"}
+                </Button>
+              </form>
+              <div className="entry-switch">
+                Pamiętasz już? <Link to="/login">Zaloguj się</Link>
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** Strona z linku: ustawienie nowego hasła. */
+export function ResetPasswordPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") || "";
+  const [done, setDone] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <div className="entry-page">
+      <EntryHeader />
+      <main id="main" className="entry-auth">
+        <section className="entry-card">
+          <span className="ux-auth-mark" aria-hidden="true">
+            ≋
+          </span>
+          <h1>{done ? "Hasło zmienione" : "Ustaw nowe hasło"}</h1>
+          {done ? (
+            <div className="entry-reset-done" role="status">
+              <p className="entry-subtitle">
+                Możesz zalogować się nowym hasłem. Wszystkie urządzenia
+                zostały wylogowane.
+              </p>
+              <Link to="/login" className="button">
+                Zaloguj się
+              </Link>
+            </div>
+          ) : !token ? (
+            <div className="entry-reset-done">
+              <p className="entry-subtitle">
+                Ten link jest niepełny. Otwórz go jeszcze raz z wiadomości albo
+                poproś o nowy.
+              </p>
+              <Link to="/forgot" className="button">
+                Poproś o nowy link
+              </Link>
+            </div>
+          ) : (
+            <form
+              className="fl-form entry-form"
+              aria-busy={busy}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (busy) return;
+                const data = new FormData(e.currentTarget);
+                const password = String(data.get("password") || "");
+                if (password !== data.get("repeat"))
+                  return setError("Hasła muszą być takie same.");
+                setBusy(true);
+                setError("");
+                try {
+                  await api.confirmReset(token, password);
+                  setDone(true);
+                } catch (err) {
+                  setError(
+                    err instanceof ApiError
+                      ? err.message
+                      : "Coś poszło nie tak. Spróbuj ponownie.",
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <label>
+                Nowe hasło
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  placeholder="Minimum 8 znaków"
+                />
+              </label>
+              <label>
+                Powtórz nowe hasło
+                <input
+                  name="repeat"
+                  type="password"
+                  autoComplete="new-password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  placeholder="Wpisz hasło jeszcze raz"
+                />
+              </label>
+              {error && (
+                <p role="alert" className="fl-error">
+                  {error}{" "}
+                  {error.includes("wygasł") && (
+                    <Link to="/forgot">Poproś o nowy link</Link>
+                  )}
+                </p>
+              )}
+              <Button type="submit" disabled={busy}>
+                {busy ? "Zapisuję…" : "Ustaw nowe hasło"}
+              </Button>
+            </form>
+          )}
+        </section>
       </main>
     </div>
   );

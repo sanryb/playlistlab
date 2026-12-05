@@ -121,6 +121,11 @@ export const api = {
       );
     return response.blob();
   },
+  resetInfo: () => request<{ email_enabled: boolean }>("/auth/reset/info"),
+  requestReset: (email: string) =>
+    request<void>("/auth/reset/request", json({ email })),
+  confirmReset: (token: string, newPassword: string) =>
+    request<void>("/auth/reset/confirm", json({ token, new_password: newPassword })),
   updateAccount: (changes: { name?: string; email?: string; password?: string }) =>
     request<User>("/auth/account", { method: "PATCH", body: JSON.stringify(changes) }),
   deleteAccount: (password: string) =>

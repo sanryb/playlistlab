@@ -2,11 +2,11 @@
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
-from .. import accounts, library
+from .. import accounts, library, mailer
 from ..deps import SESSION_COOKIE, current_user, get_conn, require_app_header, session_token
-from ..schemas import AccountDeleteIn, AccountUpdateIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
+from ..schemas import AccountDeleteIn, AccountUpdateIn, ResetConfirmIn, ResetRequestIn, Credentials, PasswordChangeIn, RegisterIn, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Konto"])
 
@@ -99,3 +99,41 @@ def delete_account(
     response = Response(status_code=204)
     response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, samesite="lax")
     return response
+
+
+@router.get("/reset/info")
+def reset_info() -> dict:
+    """Czy link resetu idzie e-mailem (True), czy pojawia się w oknie backendu (False)."""
+    return {"email_enabled": mailer.smtp_configured()}
+
+
+@router.post("/reset/request", status_code=204, dependencies=[Depends(require_app_header)])
+def reset_request(
+    body: ResetRequestIn,
+    request: Request,
+    background: BackgroundTasks,
+    conn: sqlite3.Connection = Depends(get_conn),
+) -> Response:
+    """Wysyła link do ustawienia nowego hasła.
+
+    Odpowiedź jest zawsze taka sama — nie zdradzamy, czy konto z tym adresem istnieje.
+    Najwyżej 3 prośby na adres w ciągu 15 minut.
+    """
+    limiter = request.app.state.reset_limiter
+    if limiter.allowed(body.email):
+        created = accounts.create_password_reset(conn, body.email)
+        if created:
+            user, token = created
+            link = request.app.state.app_url + "/#/reset?token=" + token
+            background.add_task(
+                request.app.state.send_reset_link, user["email"], user["name"], link, accounts.RESET_MINUTES
+            )
+    return Response(status_code=204)
+
+
+@router.post("/reset/confirm", status_code=204, dependencies=[Depends(require_app_header)])
+def reset_confirm(body: ResetConfirmIn, request: Request, conn: sqlite3.Connection = Depends(get_conn)) -> Response:
+    """Ustawia nowe hasło z linku. Wszystkie urządzenia zostają wylogowane."""
+    user = accounts.reset_password(conn, body.token, body.new_password)
+    request.app.state.limiter.reset(user["email"])  # odblokuj logowanie po wcześniejszych nieudanych próbach
+    return Response(status_code=204)

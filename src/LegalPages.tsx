@@ -89,6 +89,10 @@ export function PrivacyPage() {
           wygaśnięcia,
         </li>
         <li>
+          gdy poprosisz o zmianę hasła: skrót jednorazowego linku i czas jego
+          ważności (30 minut); link wysyłamy na adres e-mail konta,
+        </li>
+        <li>
           Twoje plany i bibliotekę: tytuły, wykonawców, czasy, notatki, BPM,
           energię, tonację i nazwy plików (bez samych nagrań).
         </li>
@@ -157,6 +161,7 @@ export function PrivacyPage() {
       <ul>
         <li>Dane konta i plany — do czasu usunięcia konta.</li>
         <li>Sesje logowania — do wylogowania, najdłużej {LEGAL.sessionDays} dni.</li>
+        <li>Linki do zmiany hasła — 30 minut albo do wykorzystania.</li>
         <li>Nagrania przy analizie — kilka sekund, do końca analizy.</li>
       </ul>
 

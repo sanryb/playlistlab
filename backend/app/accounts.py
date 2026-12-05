@@ -11,6 +11,7 @@ from . import security
 from .errors import ServiceError, TooManyRequests, Unauthorized
 
 SESSION_DAYS = 30
+RESET_MINUTES = 30  # ważność linku do ustawienia nowego hasła
 
 
 def _now() -> datetime:
@@ -51,6 +52,15 @@ class LoginLimiter:
     def reset(self, key: str) -> None:
         with self._lock:
             self._failures.pop(key, None)
+
+    def allowed(self, key: str) -> bool:
+        """Zlicza próbę i mówi, czy mieści się w limicie (do ograniczania próśb o reset hasła)."""
+        with self._lock:
+            q = self._prune(key)
+            if len(q) >= self.attempts:
+                return False
+            q.append(self.clock())
+            return True
 
 
 # Data wersji regulaminu i polityki prywatności (musi zgadzać się z frontendem: src/legal.ts).
@@ -177,3 +187,42 @@ def update_account(
     except sqlite3.IntegrityError:
         raise ServiceError("Konto z tym adresem e-mail już istnieje.", 409) from None
     return public_user(conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone())
+
+
+def create_password_reset(conn: sqlite3.Connection, email: str) -> tuple[dict, str] | None:
+    """Tworzy jednorazowy token resetu hasła. Zwraca (użytkownik, token) albo None, gdy konta nie ma.
+
+    W bazie zapisujemy tylko skrót tokenu; starsze, niewykorzystane linki tej osoby przestają działać.
+    """
+    row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    if not row:
+        return None
+    token, now = security.new_session_token(), _now()
+    with conn:
+        conn.execute("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", (row["id"], _iso(now)))
+        conn.execute(
+            "INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+            (security.token_hash(token), row["id"], _iso(now), _iso(now + timedelta(minutes=RESET_MINUTES))),
+        )
+    return public_user(row), token
+
+
+def reset_password(conn: sqlite3.Connection, token: str, new_password: str) -> dict:
+    """Ustawia nowe hasło z linku resetu i wylogowuje wszystkie urządzenia."""
+    if not token or len(token) > 200:
+        raise ServiceError(RESET_INVALID, 400)
+    row = conn.execute(
+        "SELECT u.* FROM password_resets r JOIN users u ON u.id = r.user_id"
+        " WHERE r.token_hash = ? AND r.expires_at > ?",
+        (security.token_hash(token), _iso(_now())),
+    ).fetchone()
+    if not row:
+        raise ServiceError(RESET_INVALID, 400)
+    with conn:
+        conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (security.hash_password(new_password), row["id"]))
+        conn.execute("DELETE FROM sessions WHERE user_id = ?", (row["id"],))
+        conn.execute("DELETE FROM password_resets WHERE user_id = ?", (row["id"],))
+    return public_user(row)
+
+
+RESET_INVALID = "Link do zmiany hasła wygasł albo został już użyty. Poproś o nowy."

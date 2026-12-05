@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from . import db
+from . import db, mailer
 from .accounts import LoginLimiter
 from .errors import ServiceError
 from .routes import analysis, auth, library
@@ -22,6 +22,7 @@ FIELD_MESSAGES = {
     "new_password": "Nowe hasło musi mieć od 8 do 128 znaków.",
     "current_password": "Wpisz obecne hasło.",
     "name": "Wpisz swoje imię (do 100 znaków).",
+    "token": "Link do zmiany hasła jest niepełny. Skopiuj go jeszcze raz.",
 }
 
 
@@ -39,7 +40,7 @@ def validation_message(exc: RequestValidationError) -> str:
 def create_app(db_path: str | Path | None = None) -> FastAPI:
     app = FastAPI(
         title="PlaylistLab API",
-        version="0.4.0",
+        version="0.9.0",
         description="Konta użytkowników oraz zapis playlist i audycji radiowych.",
         docs_url="/api/docs",
         redoc_url=None,
@@ -48,6 +49,10 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     app.state.db_path = str(db_path or os.environ.get("PLAYLISTLAB_DB", DEFAULT_DB))
     app.state.secure_cookies = os.environ.get("PLAYLISTLAB_SECURE_COOKIES") == "1"
     app.state.limiter = LoginLimiter()
+    app.state.reset_limiter = LoginLimiter(attempts=3)
+    # Adres aplikacji w linkach z e-maili (reset hasła).
+    app.state.app_url = os.environ.get("PLAYLISTLAB_APP_URL", "http://127.0.0.1:5175").rstrip("/")
+    app.state.send_reset_link = mailer.send_reset_link
     db.connect(app.state.db_path).close()  # utworzenie pliku bazy i tabel przy starcie
 
     origins = os.environ.get("PLAYLISTLAB_ORIGINS", "http://127.0.0.1:5175,http://localhost:5175")
@@ -55,7 +60,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=[o.strip() for o in origins.split(",") if o.strip()],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "PATCH"],
         allow_headers=["Content-Type", "X-PlaylistLab"],
     )
 
