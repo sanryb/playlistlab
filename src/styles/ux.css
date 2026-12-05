@@ -2061,3 +2061,24 @@ details > div button.ux-menu-danger:hover {
     display: none; /* na telefonie głośność z przycisków urządzenia */
   }
 }
+/* Suwaki odtwarzacza: bez ogólnych stylów pól (padding, ramka), wygodny obszar kliknięcia. */
+.friendly .ux-player input[type="range"],
+.ux-player input[type="range"] {
+  box-sizing: border-box;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+/* Więcej miejsca na pasek utworu i głośność. */
+.fl-preview.ux-player {
+  max-width: 1000px;
+}
+.ux-player .ux-player-controls input[aria-label="Pozycja w utworze"] {
+  flex: 1 1 auto;
+  min-width: 140px;
+}
