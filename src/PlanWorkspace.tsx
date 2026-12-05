@@ -59,13 +59,29 @@ function LocalPreview({
   version,
   attach,
   close,
+  autoPlay,
+  position,
+  onEnded,
+  onPrev,
+  onNext,
 }: {
   track: Track;
   version: number;
   attach: () => void;
   close: () => void;
+  autoPlay?: boolean;
+  /** Np. „2 z 6” — gdy grana jest cała playlista. */
+  position?: string;
+  onEnded?: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
 }) {
   const [url, setUrl] = useState("");
+  const player = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    // Odtwarzanie startuje samo po kliknięciu ▶ (przeglądarka może je zablokować — wtedy zostaje przycisk w odtwarzaczu).
+    if (url && autoPlay) player.current?.play().catch(() => {});
+  }, [url, autoPlay]);
   useEffect(() => {
     let active = true,
       temp = "";
@@ -89,13 +105,43 @@ function LocalPreview({
       <div>
         <strong>{track.title}</strong>
         <small>
+          {position ? position + " · " : ""}
           {url
             ? "Odsłuch z Twojego komputera"
             : "Odsłuch jest opcjonalny. Wskaż lokalny plik."}
         </small>
       </div>
+      {(onPrev || onNext) && (
+        <span className="ux-player-steps">
+          <button
+            className="fl-icon"
+            aria-label="Poprzedni utwór"
+            title="Poprzedni"
+            disabled={!onPrev}
+            onClick={onPrev}
+          >
+            ⏮&#xFE0E;
+          </button>
+          <button
+            className="fl-icon"
+            aria-label="Następny utwór"
+            title="Następny"
+            disabled={!onNext}
+            onClick={onNext}
+          >
+            ⏭&#xFE0E;
+          </button>
+        </span>
+      )}
       {url ? (
-        <audio key={url} controls src={url} preload="metadata" />
+        <audio
+          ref={player}
+          key={url}
+          controls
+          src={url}
+          preload="metadata"
+          onEnded={onEnded}
+        />
       ) : (
         <Button secondary onClick={attach}>
           Wskaż plik
@@ -159,6 +205,10 @@ export function Workspace() {
     [busy, setBusy] = useState(""),
     [formError, setFormError] = useState("");
   const [previewId, setPreviewId] = useState(""),
+    /** Kolejka odtwarzania (cała playlista) — puste, gdy gramy jeden utwór. */
+    [queue, setQueue] = useState<string[]>([]),
+    /** Pozycje kolejki, które mają zapisany plik (sprawdzane przy starcie). */
+    [playable, setPlayable] = useState<string[]>([]),
     [fileVersion, setFileVersion] = useState(0),
     [fileTarget, setFileTarget] = useState<string | null>(null);
   /** Plan, z którego właśnie usunięto pozycję — pokazuje pasek „Cofnij”. */
@@ -185,6 +235,7 @@ export function Workspace() {
     setQuery("");
     setRemovedFrom("");
     setPreviewId("");
+    setQueue([]);
     setAsking(null);
   }, [location.pathname]);
   // Ctrl+Z / Ctrl+Y (oraz Ctrl+Shift+Z) — cofanie zmian w otwartym planie.
@@ -230,6 +281,40 @@ export function Workspace() {
     target = plan?.targetSeconds || 3600;
   const missing = tracks.filter((t) => t.duration <= 0).length;
   const preview = store.tracks.find((t) => t.id === previewId);
+
+  /** Które pozycje mają plik audio w tej przeglądarce. */
+  async function withFiles(ids: string[]) {
+    const found = await Promise.all(
+      ids.map((id) => audioStore.get(id).then((f) => !!f, () => false)),
+    );
+    return ids.filter((_, i) => found[i]);
+  }
+  /** Odtwórz plan po kolei od wskazanej pozycji (pomija pozycje bez pliku). */
+  async function playAll(ids: string[], startId?: string) {
+    const files = await withFiles(ids);
+    setQueue(ids);
+    setPlayable(files);
+    const from = startId ? ids.indexOf(startId) : 0;
+    const first =
+      startId && !files.includes(startId)
+        ? startId // kliknięty wiersz bez pliku — pokaż „Wskaż plik”
+        : ids.slice(from).find((id) => files.includes(id));
+    if (!first) {
+      setPreviewId(ids[0] || "");
+      store.notify(
+        "Żadna pozycja nie ma jeszcze pliku audio. Wskaż pliki (Dodaj → Pliki z komputera), żeby odtworzyć całość.",
+      );
+      return;
+    }
+    setPreviewId(first);
+  }
+  const queueStep = (dir: 1 | -1) => {
+    const order = queue.filter((id) => playable.includes(id) || id === previewId);
+    const at = order.indexOf(previewId);
+    return at < 0 ? undefined : order[at + dir];
+  };
+  const nextId = queue.length ? queueStep(1) : undefined,
+    prevId = queue.length ? queueStep(-1) : undefined;
   const [filters, setFilters] = useState<Filters>(noFilters);
   const filtered = store.tracks.filter(
     (t) =>
@@ -369,6 +454,7 @@ export function Workspace() {
               demo: false,
             });
             setFileVersion((v) => v + 1);
+            setPlayable((p) => (p.includes(trackId) ? p : [...p, trackId]));
           } else
             added.push({
               id: trackId,
@@ -553,6 +639,8 @@ export function Workspace() {
           .map(({ track: t, start: begins, index }) => (
             <li
               key={t.id}
+              className={t.id === previewId ? "is-playing" : undefined}
+              aria-current={t.id === previewId ? "true" : undefined}
               draggable={inPlan}
               onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
               onDragOver={(e) => {
@@ -570,7 +658,13 @@ export function Workspace() {
               <button
                 className="music-row-number"
                 aria-label={"Odsłuchaj " + t.title}
-                onClick={() => setPreviewId(t.id)}
+                onClick={() => {
+                  if (inPlan && plan) void playAll(plan.trackIds, t.id);
+                  else {
+                    setQueue([]);
+                    setPreviewId(t.id);
+                  }
+                }}
               >
                 <span>{index + 1}</span>
                 <span aria-hidden="true">▶</span>
@@ -699,6 +793,7 @@ export function Workspace() {
                         e.currentTarget
                           .closest("details")
                           ?.removeAttribute("open");
+                        setQueue([]);
                         setPreviewId(t.id);
                       }}
                     >
@@ -887,12 +982,11 @@ export function Workspace() {
                   <button
                     className="music-listen"
                     aria-label={
-                      radio
-                        ? "Odsłuchaj pierwszą pozycję"
-                        : "Odsłuchaj pierwszy utwór"
+                      radio ? "Odtwórz całą audycję" : "Odtwórz całą playlistę"
                     }
+                    title={radio ? "Odtwórz całą audycję" : "Odtwórz całą playlistę"}
                     disabled={!tracks.length}
-                    onClick={() => setPreviewId(tracks[0].id)}
+                    onClick={() => void playAll(plan.trackIds)}
                   >
                     <span aria-hidden="true">▶</span>
                   </button>
@@ -1254,7 +1348,23 @@ export function Workspace() {
           track={preview}
           version={fileVersion}
           attach={() => chooseFile(preview.id)}
-          close={() => setPreviewId("")}
+          close={() => {
+            setPreviewId("");
+            setQueue([]);
+          }}
+          autoPlay
+          position={
+            queue.length
+              ? `${queue.indexOf(preview.id) + 1} z ${queue.length}`
+              : undefined
+          }
+          onPrev={prevId ? () => setPreviewId(prevId) : undefined}
+          onNext={nextId ? () => setPreviewId(nextId) : undefined}
+          onEnded={() => {
+            if (!queue.length) return;
+            if (nextId) setPreviewId(nextId);
+            else store.notify("Koniec " + (radio ? "audycji." : "playlisty."));
+          }}
         />
       )}
       {store.notice && (

@@ -1928,3 +1928,31 @@ details > div button.ux-menu-danger:hover {
     color: #777;
   }
 }
+
+/* ---------- Odtwarzanie całej playlisty ---------- */
+.ux-player-steps {
+  display: inline-flex;
+  gap: 2px;
+}
+.ux-player-steps .fl-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.fl-items > li.is-playing {
+  background: #7658f514;
+}
+.fl-items > li.is-playing .music-row-number {
+  color: var(--ux-accent, #7658f5);
+}
+.fl-items > li.is-playing strong {
+  color: #c2b4ff;
+}
+/* Komunikat nie może zasłaniać odtwarzacza — przy otwartym odtwarzaczu wędruje nad niego. */
+.fl-preview ~ .fl-toast {
+  bottom: 92px;
+}
+@media (max-width: 760px) {
+  .fl-preview ~ .fl-toast {
+    bottom: calc(84px + var(--player-h, 150px)) !important;
+  }
+}

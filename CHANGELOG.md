@@ -1,5 +1,12 @@
 # Historia zmian
 
+## 0.11.1 — odtwarzanie całej playlisty
+
+- Duży przycisk ▶ odtwarza cały plan po kolei: start od razu, po końcu utworu następny, ⏮ ⏭, licznik „2 z 6”, wyróżniony grany wiersz. Pozycje bez pliku są pomijane; gdy żadna nie ma pliku — czytelny komunikat.
+- ▶ przy wierszu planu gra od tego miejsca dalej (w bibliotece — pojedynczy utwór).
+- Komunikat nie zasłania już odtwarzacza (desktop i telefon).
+- Menu „•••”: naraz otwarte tylko jedno, zamykanie kliknięciem obok i Esc.
+
 ## 0.11.0 — miksowanie harmoniczne, wydruk, cofanie, szablony, tagi
 
 - Miksowanie harmoniczne (`src/harmonic.ts`): polskie nazwy tonacji → kody Camelota, ocena przejść (tonacja + tempo, także połowa/podwójne tempo), ostrzeżenia w wierszach, podsumowanie w panelu energii i nowy profil „Harmonicznie”. Tonację można też wybrać ręcznie w opisie utworu.
