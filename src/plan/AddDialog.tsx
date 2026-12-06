@@ -142,14 +142,14 @@ export function AddDialog({
           <section>
             <h3>Masz gotową listę?</h3>
             <p>
-              Wczytaj CSV z tytułem, wykonawcą i czasem. JSON otworzy osobny
-              zapisany plan.
+              Wczytaj listę z arkusza (tytuł, wykonawca, czas) albo otwórz
+              kopię planu pobraną wcześniej z PlaylistLab.
             </p>
             <Button secondary onClick={onPickList}>
-              Wybierz CSV lub JSON
+              Wybierz plik
             </Button>
             <small>
-              CSV: Tytuł;Wykonawca;Czas · np. Mój utwór;Anna;3:45
+              Arkusz zapisany jako CSV: Tytuł;Wykonawca;Czas · np. Mój utwór;Anna;3:45
             </small>
           </section>
           <section>
@@ -168,7 +168,7 @@ export function AddDialog({
             </Button>
             <small>
               {analysisAvailable
-                ? "BPM, energia i tonacja wykryją się same: nagranie trafia na chwilę do serwera PlaylistLab i jest od razu usuwane. Pliki do odsłuchu zapamięta ta przeglądarka."
+                ? "BPM, energia i tonacja wykryją się same: nagranie trafia do nas tylko na chwilę i od razu je usuwamy. Pliki do odsłuchu zapamięta ta przeglądarka."
                 : analysisNeedsLogin
                   ? "Nagrania zostają w tej przeglądarce. Automatyczne wykrywanie BPM, energii i tonacji działa po zalogowaniu."
                   : "Nagrania nie są nigdzie wysyłane — zapamięta je ta przeglądarka."}

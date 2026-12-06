@@ -21,7 +21,7 @@ export function SyncBadge() {
     saving: ["Zapisywanie…", "Zmiany wysyłane na Twoje konto"],
     saved: [
       "✓ Zapisano na koncie",
-      "Plany są na serwerze — dostępne na każdym urządzeniu",
+      "Plany są na Twoim koncie — dostępne na każdym urządzeniu",
     ],
   }[syncState];
   return (

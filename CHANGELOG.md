@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 0.14.1 — prostszy język
+
+- Teksty w aplikacji bez nazw technicznych: zamiast „librosa”, „backend”, „serwer”, „JSON/CSV” — „aplikacja odsłucha nagranie”, „na Twoim koncie”, „kopia planu”, „do arkusza (Excel, Arkusze Google)”. Komunikaty o braku połączenia i wylogowaniu bez żargonu. Polityka prywatności zostaje dokładna (tak wymaga prawo).
+
 ## 0.14.0 — klimat z kołem Camelota
 
 - Profile klimatu (Kulminacja, Pod sen, Bieganie, Nocny klimat, Poranek) biorą pod uwagę tonacje: po ułożeniu kształtu energii sąsiednie utwory o podobnej energii (do 10 pkt) zamieniają się miejscami, jeśli zmniejsza to zgrzyty na kole Camelota (`harmonicRefine`). „BPM rosnąco/malejąco” zostają ścisłym sortowaniem.

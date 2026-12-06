@@ -17,7 +17,7 @@ export function HelpDialog({ close }: { close: () => void }) {
           <strong>Dodaj pozycje</strong>
           <p>
             Wystarczy tytuł i długość, np. 3:45. Możesz też wybrać utwory z
-            biblioteki albo wczytać listę CSV.
+            biblioteki albo wczytać listę z arkusza.
           </p>
         </li>
         <li>
@@ -34,8 +34,8 @@ export function HelpDialog({ close }: { close: () => void }) {
         <li>
           <strong>Pobierz kopię</strong>
           <p>
-            Przycisk „Pobierz” zapisze plan jako JSON (do ponownego otwarcia),
-            CSV (do arkusza) albo wydrukuje go — w oknie drukowania wybierz
+            Przycisk „Pobierz” zapisze kopię planu (do ponownego otwarcia), listę
+            do arkusza albo wydrukuje plan — w oknie drukowania wybierz
             „Zapisz jako PDF”. W menu ••• zduplikujesz plan albo zapiszesz go
             jako szablon na kolejne audycje.
           </p>
@@ -45,15 +45,14 @@ export function HelpDialog({ close }: { close: () => void }) {
         <h3>Gdzie są moje dane?</h3>
         <p>
           Bez konta plany zapisują się w tej przeglądarce, a z kontem — na
-          serwerze PlaylistLab. Pliki muzyczne zapisują się tylko w tej
-          przeglądarce (nie na serwerze), więc nie trzeba ich wgrywać po
-          każdym uruchomieniu. Na innym urządzeniu trzeba je wskazać ponownie.
+          Twoim koncie, dostępne na każdym urządzeniu. Pliki muzyczne zostają
+          na Twoim komputerze, w tej przeglądarce, więc nie trzeba ich wgrywać
+          po każdym uruchomieniu. Na innym urządzeniu trzeba je wskazać ponownie.
           Możesz je usunąć w Ustawieniach → Aplikacja.
         </p>
         <p>
           Przy automatycznym wykrywaniu BPM, energii i tonacji nagranie trafia
-          na chwilę do serwera PlaylistLab (analiza biblioteką librosa) i jest
-          usuwane zaraz po analizie.
+          do nas tylko na chwilę i usuwamy je zaraz po odsłuchaniu.
         </p>
         <p>
           Wyczyszczenie danych przeglądarki usuwa plany, dlatego warto co jakiś

@@ -25,7 +25,7 @@ function SecuritySettings() {
           </div>
         </div>
         <p className="settings-note">
-          Załóż konto, aby mieć hasło, zapisywać plany na serwerze i otwierać je
+          Załóż konto, aby mieć hasło, zapisywać plany na koncie i otwierać je
           na innych urządzeniach.
         </p>
         <div className="ux-form-actions">
@@ -498,8 +498,8 @@ function AudioStorageCard() {
       <h2>Nagrania w tej przeglądarce</h2>
       <p className="settings-note">
         Pliki MP3/WAV, które dodajesz do odsłuchu, zostają w tej przeglądarce,
-        więc nie trzeba ich wgrywać po każdym uruchomieniu. Nie są wysyłane na
-        serwer — na innym urządzeniu trzeba je wskazać ponownie.
+        więc nie trzeba ich wgrywać po każdym uruchomieniu. Na innym urządzeniu
+        trzeba je wskazać ponownie.
       </p>
       <p className="settings-audio-stats" role="status">
         {stats === null
@@ -589,14 +589,14 @@ function AccountDataCard() {
     <section className="settings-card settings-data">
       <h2>Twoje dane</h2>
       <p className="settings-note">
-        Zgodnie z RODO możesz w każdej chwili pobrać wszystko, co serwer wie o
+        Zgodnie z RODO możesz w każdej chwili pobrać wszystko, co zapisaliśmy o
         Twoim koncie, albo usunąć konto. Szczegóły w{" "}
         <Link to="/privacy">polityce prywatności</Link>.
       </p>
       <div className="settings-data-row">
         <div>
           <strong>Pobierz moje dane</strong>
-          <small>Konto, aktywne logowania i wszystkie plany w pliku JSON.</small>
+          <small>Konto, aktywne logowania i wszystkie plany w jednym pliku.</small>
         </div>
         <Button
           secondary
@@ -617,7 +617,7 @@ function AccountDataCard() {
         <div>
           <strong>Usuń konto</strong>
           <small>
-            Konto, plany i logowania znikną z serwera od razu. Tego nie da się
+            Konto, plany i logowania zostaną usunięte od razu. Tego nie da się
             cofnąć.
           </small>
           <label className="settings-delete-password">
@@ -657,7 +657,7 @@ function AccountDataCard() {
         >
           <p>
             Konto <strong>{auth.user?.email}</strong> zostanie usunięte razem
-            ze wszystkimi planami zapisanymi na serwerze. Wylogujemy Cię na
+            ze wszystkimi planami zapisanymi na koncie. Wylogujemy Cię na
             wszystkich urządzeniach.
           </p>
           <p>

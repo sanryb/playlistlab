@@ -178,7 +178,7 @@ export function ExportDialog({
       <div className="fl-export">
         <section>
           <h3>Do ponownego otwarcia</h3>
-          <p>JSON zachowa kolejność, godziny i notatki.</p>
+          <p>Kopia zachowa kolejność, godziny i notatki — otworzysz ją później w PlaylistLab.</p>
           <Button
             onClick={() =>
               download(
@@ -188,7 +188,7 @@ export function ExportDialog({
               )
             }
           >
-            Pobierz plan JSON
+            Pobierz kopię planu
           </Button>
         </section>
         <section>
@@ -211,7 +211,7 @@ export function ExportDialog({
         </section>
         <section>
           <h3>Do arkusza</h3>
-          <p>CSV zawiera listę pozycji z czasami.</p>
+          <p>Lista pozycji z czasami — otworzysz ją w Excelu lub Arkuszach Google.</p>
           <Button
             secondary
             onClick={() =>
@@ -222,7 +222,7 @@ export function ExportDialog({
               )
             }
           >
-            Pobierz listę CSV
+            Pobierz do arkusza
           </Button>
         </section>
       </div>

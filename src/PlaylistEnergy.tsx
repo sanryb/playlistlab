@@ -208,9 +208,9 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
         {available && (
           <div className="ux-detect-all">
             <span>
-              <strong>Automatyczne wykrywanie</strong> — librosa analizuje
-              nagranie i podpowiada BPM, energię i tonację. Wyniki możesz
-              poprawić przed zapisem.
+              <strong>Wykryj automatycznie</strong> — aplikacja odsłucha
+              nagranie i podpowie BPM, energię i tonację. Przed zapisem możesz
+              je poprawić.
             </span>
             <button
               type="button"
@@ -236,8 +236,8 @@ function Parameters({ tracks, close }: { tracks: Track[]; close: () => void }) {
             </p>
           ) : (
             <p className="ux-muted">
-              Automatyczne wykrywanie BPM i energii działa, gdy uruchomiony jest
-              backend z biblioteką librosa.
+              Automatyczne wykrywanie jest teraz niedostępne — wpisz wartości
+              ręcznie.
             </p>
           ))}
         <div className="energy-parameter-list">

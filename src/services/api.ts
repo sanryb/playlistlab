@@ -35,7 +35,7 @@ export class ApiError extends Error {
 }
 
 export const OFFLINE_MESSAGE =
-  "Nie można połączyć się z serwerem. Uruchom backend albo korzystaj bez konta.";
+  "Nie możemy się teraz połączyć. Spróbuj ponownie za chwilę albo korzystaj bez konta.";
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
@@ -115,7 +115,7 @@ export const api = {
     if (!response.ok)
       throw new ApiError(
         response.status === 401
-          ? "Sesja wygasła. Zaloguj się ponownie."
+          ? "Wylogowano Cię. Zaloguj się ponownie."
           : "Nie udało się pobrać danych.",
         response.status >= 502 ? 0 : response.status,
       );

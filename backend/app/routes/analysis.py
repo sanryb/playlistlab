@@ -44,13 +44,13 @@ def analyze(
         raise TooManyRequests("Wykorzystano limit analiz na tę godzinę. Spróbuj ponownie później.")
     if _librosa_version() is None:
         raise ServiceError(
-            "Analiza dźwięku jest niedostępna: na serwerze nie zainstalowano biblioteki librosa.", 503
+            "Automatyczne wykrywanie jest teraz niedostępne. Wpisz wartości ręcznie.", 503
         )
     suffix = Path(file.filename or "").suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
         raise ServiceError("Obsługiwane formaty: MP3, WAV, FLAC i OGG.", 415)
     if not _slots.acquire(blocking=False):
-        raise ServiceError("Serwer analizuje teraz inne nagrania. Spróbuj za chwilę.", 503)
+        raise ServiceError("Wykrywamy teraz inne nagrania. Spróbuj za chwilę.", 503)
     fd, temp_path = tempfile.mkstemp(prefix="playlistlab-", suffix=suffix)
     try:
         with os.fdopen(fd, "wb") as target:

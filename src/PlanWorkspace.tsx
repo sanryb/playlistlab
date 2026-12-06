@@ -440,7 +440,7 @@ export function Workspace() {
                 className="ux-tool"
                 onClick={() => importRef.current?.click()}
               >
-                <span aria-hidden="true">⤒</span>Wczytaj listę CSV
+                <span aria-hidden="true">⤒</span>Wczytaj listę z pliku
               </button>
             </div>
             <LibraryFilters
@@ -605,7 +605,7 @@ export function Workspace() {
                         Zapisz jako szablon…
                       </button>
                       <button onClick={() => importRef.current?.click()}>
-                        Wczytaj listę z pliku CSV/JSON
+                        Wczytaj listę z pliku
                       </button>
                       <button onClick={() => setModal("help")}>
                         Pomoc i prywatność
@@ -733,7 +733,7 @@ export function Workspace() {
                       >
                         <span aria-hidden="true">⤒</span>
                         <strong>Wczytaj z pliku</strong>
-                        <small>Lista CSV albo pliki MP3/WAV</small>
+                        <small>Lista z arkusza albo pliki MP3/WAV</small>
                       </button>
                     </div>
                   </div>

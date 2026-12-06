@@ -187,14 +187,14 @@ function useAppStore() {
         setNotice(e.message);
       } else if (e instanceof ApiError && e.status === 401) {
         setNotice(
-          "Sesja wygasła. Zaloguj się ponownie — niezapisane zmiany mogły przepaść.",
+          "Wylogowano Cię. Zaloguj się ponownie — ostatnie zmiany mogły się nie zapisać.",
         );
         sessionExpired();
       } else {
         failed = true;
         setSyncState("error");
         if (e instanceof ApiError && e.status === 422)
-          setNotice("Serwer odrzucił zmiany: " + e.message);
+          setNotice("Nie udało się zapisać zmian: " + e.message);
         timer.current = setTimeout(() => void save(), RETRY_DELAY);
       }
     } finally {

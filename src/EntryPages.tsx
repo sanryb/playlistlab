@@ -118,11 +118,11 @@ export function WelcomePage() {
             <small>
               {user
                 ? `Zalogowano jako ${user.email}. Plany zapisują się na Twoim koncie.`
-                : "Bez konta plany zapisują się na tym urządzeniu. Z kontem — na serwerze, dostępne wszędzie."}
+                : "Bez konta plany zapisują się na tym urządzeniu. Z kontem — na koncie, dostępne na każdym urządzeniu."}
             </small>
             {location.state?.loggedOut && (
               <div className="logout-message" role="status">
-                Wylogowano. Plany z konta czekają na serwerze — zaloguj się, aby
+                Wylogowano. Plany z konta czekają na Twoim koncie — zaloguj się, aby
                 do nich wrócić.
               </div>
             )}
@@ -151,8 +151,8 @@ export function WelcomePage() {
             <span aria-hidden="true">⤓</span>
             <h2>Twoje dane u Ciebie</h2>
             <p>
-              Eksport do JSON i CSV. Nagrania zostają w Twojej przeglądarce —
-              przy wykrywaniu BPM serwer usuwa plik zaraz po analizie.
+              Pobierzesz plan do arkusza albo wydrukujesz. Nagrania zostają na
+              Twoim komputerze — do wykrycia BPM trafiają do nas tylko na chwilę.
             </p>
           </article>
         </section>
@@ -246,8 +246,8 @@ export function AccountPage({ register = false }: { register?: boolean }) {
           </p>
           {!auth.serverAvailable && (
             <div className="entry-preview-note" role="status">
-              Serwer jest niedostępny. Uruchom backend (plik „Uruchom
-              aplikacje.cmd”) albo korzystaj bez konta.
+              Nie możemy się teraz połączyć. Spróbuj ponownie za chwilę albo
+              korzystaj bez konta.
             </div>
           )}
           <form

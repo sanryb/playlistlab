@@ -141,7 +141,7 @@ def test_analysis_status_and_upload(client, monkeypatch, tmp_path):
     assert guest.status_code == 401 and "zalogowaniu" in guest.json()["detail"]
     register(client)
     r = client.post("/api/analyze", files={"file": ("a.mp3", b"ID3xxxx", "audio/mpeg")}, headers=H)
-    assert r.status_code == 503 and "librosa" in r.json()["detail"]
+    assert r.status_code == 503 and "niedostępne" in r.json()["detail"]
 
     route._version.clear()
     monkeypatch.setattr(analysis, "librosa_version", lambda: "1.0.0")
