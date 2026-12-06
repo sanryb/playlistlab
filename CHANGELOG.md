@@ -1,5 +1,9 @@
 # Historia zmian
 
+## 0.13.2 — porządki w kodzie
+
+- `PlanWorkspace.tsx` podzielony z ~1640 na ~830 linii; nowe pliki w `src/plan/`: `ItemForm` (formularz pozycji), `TrackRows` (lista z godzinami, tonacją i akcjami), `AddDialog` (dodawanie), `PlanDialogs` (edycja planu, eksport, szablon, potwierdzenia usuwania), `SyncBadge`, `usePlayback` (kolejka odtwarzania). Działanie bez zmian — wszystkie testy przechodzą.
+
 ## 0.13.1 — poprawki po przeglądzie
 
 Bezpieczeństwo (przed wystawieniem w internecie):

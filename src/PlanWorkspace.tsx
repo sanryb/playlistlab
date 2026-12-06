@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Button, ConfirmDialog, Dialog } from "./components";
+import { Button, Dialog } from "./components";
 import { useStore } from "./store";
 import {
-  download,
   fileProblem,
   formatTime,
   moveTrack,
@@ -11,82 +10,38 @@ import {
   totalDuration,
 } from "./lib";
 import { audioStore, inspectAudio } from "./services/storage";
+import { usePlayback } from "./plan/usePlayback";
 import { checkAnalysis, useAnalysis } from "./analysis";
-import {
-  kindNames,
-  planCsv,
-  planJson,
-  readCsv,
-  readPlanJson,
-  schedule,
-  secondsFromText,
-  type ItemKind,
-} from "./planning";
+import { readCsv, readPlanJson, secondsFromText } from "./planning";
 import type { Track } from "./types";
 import { MusicArtwork } from "./MusicArtwork";
 import { PlaylistEnergy } from "./PlaylistEnergy";
 import { RadioOverview } from "./RadioOverview";
 import { HelpDialog } from "./HelpDialog";
-import { camelot, camelotKeys, transition } from "./harmonic";
 import { PrintSheet } from "./PrintSheet";
 import { Player } from "./Player";
-import { LibraryFilters, matchesFilters, noFilters, parseTags, type Filters } from "./LibraryFilters";
+import {
+  LibraryFilters,
+  matchesFilters,
+  noFilters,
+  parseTags,
+  type Filters,
+} from "./LibraryFilters";
+import { blank, ItemForm, type Draft } from "./plan/ItemForm";
+import { TrackRows } from "./plan/TrackRows";
+import { SyncBadge } from "./plan/SyncBadge";
+import { AddDialog } from "./plan/AddDialog";
+import {
+  DeleteConfirmations,
+  ExportDialog,
+  PlanSettingsDialog,
+  TemplateDialog,
+  type Asking,
+} from "./plan/PlanDialogs";
 
 type Modal = "create" | "item" | "add" | "settings" | "export" | "help" | null;
-type Draft = {
-  id?: string;
-  title: string;
-  artist: string;
-  duration: string;
-  kind: ItemKind;
-  note: string;
-  key: string;
-  tags: string;
-};
-const blank = (): Draft => ({
-  title: "",
-  artist: "",
-  duration: "3:00",
-  kind: "song",
-  note: "",
-  key: "",
-  tags: "",
-});
 
-const safeName = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_");
 
-/** Gdzie i czy zapisały się zmiany. */
-function SyncBadge() {
-  const { syncState, retrySave } = useStore();
-  if (syncState === "error")
-    return (
-      <span className="ux-saved is-error" role="status">
-        ⚠ Nie zapisano na koncie{" "}
-        <button className="fl-text" onClick={() => void retrySave()}>
-          Spróbuj ponownie
-        </button>
-      </span>
-    );
-  const label = {
-    local: [
-      "✓ Zapisano w tej przeglądarce",
-      "Bez konta plany są tylko na tym urządzeniu",
-    ],
-    loading: ["Wczytywanie planów z konta…", ""],
-    saving: ["Zapisywanie…", "Zmiany wysyłane na Twoje konto"],
-    saved: [
-      "✓ Zapisano na koncie",
-      "Plany są na serwerze — dostępne na każdym urządzeniu",
-    ],
-  }[syncState];
-  return (
-    <span className={"ux-saved is-" + syncState} title={label[1]} role="status">
-      {label[0]}
-    </span>
-  );
-}
-
-/** Widok jednego planu (playlisty lub audycji) oraz biblioteki utworów. */
 export function Workspace() {
   const {
     available: analysisAvailable,
@@ -99,32 +54,18 @@ export function Workspace() {
     navigate = useNavigate();
   const plan = store.playlists.find((p) => p.id === id),
     library = location.pathname === "/library";
-  const [modal, setModal] = useState<Modal>(null),
-    [settingsMode, setSettingsMode] = useState<"playlist" | "radio">(
-      "playlist",
-    );
+  const [modal, setModal] = useState<Modal>(null);
   const [draft, setDraft] = useState<Draft>(blank),
     [tab, setTab] = useState<"manual" | "library" | "files">("manual");
   const [query, setQuery] = useState(""),
-    [selected, setSelected] = useState<string[]>([]),
     [busy, setBusy] = useState(""),
     [formError, setFormError] = useState("");
-  const [previewId, setPreviewId] = useState(""),
-    /** Kolejka odtwarzania (cała playlista) — puste, gdy gramy jeden utwór. */
-    [queue, setQueue] = useState<string[]>([]),
-    /** Pozycje kolejki, które mają zapisany plik (sprawdzane przy starcie). */
-    [playable, setPlayable] = useState<string[]>([]),
-    [fileVersion, setFileVersion] = useState(0),
+  const playback = usePlayback();
+  const [fileVersion, setFileVersion] = useState(0),
     [fileTarget, setFileTarget] = useState<string | null>(null);
   /** Plan, z którego właśnie usunięto pozycję — pokazuje pasek „Cofnij”. */
   const [removedFrom, setRemovedFrom] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [asking, setAsking] = useState<
-    | { kind: "remove" | "forget"; track: Track }
-    | { kind: "plan" }
-    | { kind: "template" }
-    | null
-  >(null);
+  const [asking, setAsking] = useState<Asking>(null);
   const importRef = useRef<HTMLInputElement>(null),
     audioRef = useRef<HTMLInputElement>(null),
     attachmentRef = useRef<HTMLInputElement>(null),
@@ -132,15 +73,13 @@ export function Workspace() {
   const close = useCallback(() => {
     setModal(null);
     setFormError("");
-    setConfirmDelete(false);
   }, []);
   useEffect(() => {
     setModal(null);
     setFormError("");
     setQuery("");
     setRemovedFrom("");
-    setPreviewId("");
-    setQueue([]);
+    playback.stop();
     setAsking(null);
   }, [location.pathname]);
   // Ctrl+Z / Ctrl+Y (oraz Ctrl+Shift+Z) — cofanie zmian w otwartym planie.
@@ -185,41 +124,6 @@ export function Workspace() {
     start = plan?.startsAt || "18:00",
     target = plan?.targetSeconds || 3600;
   const missing = tracks.filter((t) => t.duration <= 0).length;
-  const preview = store.tracks.find((t) => t.id === previewId);
-
-  /** Które pozycje mają plik audio w tej przeglądarce. */
-  async function withFiles(ids: string[]) {
-    const found = await Promise.all(
-      ids.map((id) => audioStore.get(id).then((f) => !!f, () => false)),
-    );
-    return ids.filter((_, i) => found[i]);
-  }
-  /** Odtwórz plan po kolei od wskazanej pozycji (pomija pozycje bez pliku). */
-  async function playAll(ids: string[], startId?: string) {
-    const files = await withFiles(ids);
-    setQueue(ids);
-    setPlayable(files);
-    const from = startId ? ids.indexOf(startId) : 0;
-    const first =
-      startId && !files.includes(startId)
-        ? startId // kliknięty wiersz bez pliku — pokaż „Wskaż plik”
-        : ids.slice(from).find((id) => files.includes(id));
-    if (!first) {
-      setPreviewId(ids[0] || "");
-      store.notify(
-        "Żadna pozycja nie ma jeszcze pliku audio. Wskaż pliki (Dodaj → Pliki z komputera), żeby odtworzyć całość.",
-      );
-      return;
-    }
-    setPreviewId(first);
-  }
-  const queueStep = (dir: 1 | -1) => {
-    const order = queue.filter((id) => playable.includes(id) || id === previewId);
-    const at = order.indexOf(previewId);
-    return at < 0 ? undefined : order[at + dir];
-  };
-  const nextId = queue.length ? queueStep(1) : undefined,
-    prevId = queue.length ? queueStep(-1) : undefined;
   const [filters, setFilters] = useState<Filters>(noFilters);
   const filtered = store.tracks.filter(
     (t) =>
@@ -232,7 +136,6 @@ export function Workspace() {
   function openAdd() {
     setTab("manual");
     setDraft(blank());
-    setSelected([]);
     setFormError("");
     setModal("add");
   }
@@ -359,7 +262,7 @@ export function Workspace() {
               demo: false,
             });
             setFileVersion((v) => v + 1);
-            setPlayable((p) => (p.includes(trackId) ? p : [...p, trackId]));
+            playback.markPlayable(trackId);
           } else
             added.push({
               id: trackId,
@@ -419,331 +322,36 @@ export function Workspace() {
     setFileTarget(tid);
     attachmentRef.current?.click();
   };
-  function manualForm() {
-    return (
-      <form className="fl-form" onSubmit={addManual}>
-        {(radio || draft.kind !== "song") && (
-          <label>
-            Rodzaj pozycji
-            <select
-              value={draft.kind}
-              onChange={(e) =>
-                setDraft({ ...draft, kind: e.target.value as ItemKind })
-              }
-            >
-              {Object.entries(kindNames).map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Tytuł
-          <input
-            required
-            maxLength={500}
-            value={draft.title}
-            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-            placeholder="Nazwa utworu lub pozycji"
-          />
-        </label>
-        <label>
-          Czas (min:sek)
-          <input
-            required
-            inputMode="numeric"
-            pattern="[0-9]{1,4}:[0-5][0-9]"
-            value={draft.duration}
-            onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
-            placeholder="3:45"
-          />
-        </label>
-        <details className="fl-details">
-          <summary>
-            Więcej szczegółów{" "}
-            <span className="ux-muted">(wykonawca, tonacja, tagi, notatka)</span>
-          </summary>
-          <div className="fl-form">
-            <label>
-              Wykonawca
-              <input
-                maxLength={500}
-                value={draft.artist}
-                onChange={(e) => setDraft({ ...draft, artist: e.target.value })}
-              />
-            </label>
-            {draft.kind === "song" && (
-              <label>
-                Tonacja <span>(do miksowania harmonicznego)</span>
-                <select
-                  value={draft.key}
-                  onChange={(e) => setDraft({ ...draft, key: e.target.value })}
-                >
-                  <option value="">Nie wiem / brak</option>
-                  {draft.key && !camelot(draft.key) && (
-                    <option value={draft.key}>{draft.key}</option>
-                  )}
-                  {camelotKeys.map((k) => (
-                    <option key={k.key} value={k.key}>
-                      {k.code} · {k.key}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label>
-              Tagi <span>(oddziel przecinkami)</span>
-              <input
-                maxLength={400}
-                value={draft.tags}
-                placeholder="np. house, wieczór, rozgrzewka"
-                onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
-              />
-            </label>
-            <label>
-              Notatka
-              <textarea
-                rows={2}
-                maxLength={10000}
-                value={draft.note}
-                onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-              />
-            </label>
-          </div>
-        </details>
-        {formError && (
-          <p className="fl-error" role="alert">
-            {formError}
-          </p>
-        )}
-        <div className="fl-modal-actions">
-          <Button type="submit">{draft.id ? "Zapisz" : "Dodaj"}</Button>
-          <Button secondary type="button" onClick={close}>
-            Anuluj
-          </Button>
-        </div>
-      </form>
-    );
-  }
+  const itemForm = (
+    <ItemForm
+      draft={draft}
+      setDraft={setDraft}
+      radio={radio}
+      formError={formError}
+      onSubmit={addManual}
+      onCancel={close}
+    />
+  );
 
-  function rows(list: Track[], inPlan: boolean) {
-    // Poprzedni utwór muzyczny — do oceny przejścia harmonicznego.
-    const previous = new Map<string, Track>();
-    let lastSong: Track | undefined;
-    for (const t of tracks) {
-      if (t.kind && t.kind !== "song") continue;
-      if (lastSong) previous.set(t.id, lastSong);
-      lastSong = t;
-    }
-    return (
-      <ol className="fl-items">
-        {schedule(inPlan ? tracks : list, start)
-          .map((item, index) => ({ ...item, index }))
-          .filter(({ track: t }) => list.some((x) => x.id === t.id))
-          .map(({ track: t, start: begins, index }) => (
-            <li
-              key={t.id}
-              className={t.id === previewId ? "is-playing" : undefined}
-              aria-current={t.id === previewId ? "true" : undefined}
-              draggable={inPlan}
-              onDragStart={(e) => e.dataTransfer.setData("text/plain", t.id)}
-              onDragOver={(e) => {
-                if (inPlan) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (plan && inPlan)
-                  reorder(
-                    plan.trackIds.indexOf(e.dataTransfer.getData("text/plain")),
-                    index,
-                  );
-              }}
-            >
-              <button
-                className="music-row-number"
-                aria-label={"Odsłuchaj " + t.title}
-                onClick={() => {
-                  if (inPlan && plan) void playAll(plan.trackIds, t.id);
-                  else {
-                    setQueue([]);
-                    setPreviewId(t.id);
-                  }
-                }}
-              >
-                <span>{index + 1}</span>
-                <span aria-hidden="true">▶</span>
-              </button>
-              {radio && t.kind && t.kind !== "song" ? (
-                <span
-                  className={"radio-item-art kind-" + t.kind}
-                  aria-hidden="true"
-                >
-                  {t.kind === "talk"
-                    ? "◎"
-                    : t.kind === "jingle"
-                      ? "≋"
-                      : t.kind === "ad"
-                        ? "◈"
-                        : "Ⅱ"}
-                </span>
-              ) : (
-                <MusicArtwork seed={t.title} small />
-              )}
-              <span
-                className={"fl-kind " + (t.kind || "song")}
-                aria-hidden="true"
-              >
-                {t.kind === "talk"
-                  ? "◎"
-                  : t.kind === "jingle"
-                    ? "≋"
-                    : t.kind === "ad"
-                      ? "◈"
-                      : t.kind === "break"
-                        ? "Ⅱ"
-                        : "♪"}
-              </span>
-              <button className="fl-item-name" onClick={() => edit(t)}>
-                <strong>{t.title}</strong>
-                <small>
-                  {radio && (
-                    <span className="radio-item-type">
-                      {kindNames[t.kind || "song"]}
-                      {t.artist || !t.kind || t.kind === "song" ? " · " : ""}
-                    </span>
-                  )}
-                  {t.artist ||
-                    (t.kind && t.kind !== "song" ? "" : "Bez wykonawcy")}
-                  {t.note ? " · " + t.note : ""}
-                  {!radio && camelot(t.key) && (
-                    <span className="ux-camelot" title={"Tonacja: " + t.key}>
-                      {camelot(t.key)!.code}
-                    </span>
-                  )}
-                  {(t.tags || []).map((tag) => (
-                    <span key={tag} className="ux-tag">
-                      #{tag}
-                    </span>
-                  ))}
-                  {inPlan &&
-                    !radio &&
-                    previous.has(t.id) &&
-                    (() => {
-                      const tr = transition(previous.get(t.id)!, t);
-                      return tr.level === "clash" ? (
-                        <span className="ux-clash" title={tr.label}>
-                          {" "}· ⚠{" "}
-                          <span className="ux-clash-long">{tr.label}</span>
-                          <span className="ux-clash-short" aria-hidden="true">
-                            zgrzyt tonacji
-                          </span>
-                        </span>
-                      ) : null;
-                    })()}
-                  {t.status === "pending" && (
-                    <span className="ux-analyzing"> · analiza nagrania…</span>
-                  )}
-                </small>
-              </button>
-              {radio && inPlan && (
-                <span className="fl-start" title={begins}>
-                  <small>Początek</small>
-                  <span>
-                    {begins.slice(0, 5)}
-                    <span className="fl-start-sec">{begins.slice(5, 8)}</span>
-                    {begins.slice(8)}
-                  </span>
-                </span>
-              )}
-              <span
-                className={"fl-duration " + (!t.duration ? "fl-error" : "")}
-              >
-                {t.duration > 0 ? formatTime(t.duration) : "Wpisz czas"}
-              </span>
-              <div className="fl-item-actions">
-                {inPlan && (
-                  <>
-                    <button
-                      className="fl-icon"
-                      onClick={() => reorder(index, index - 1)}
-                      disabled={index === 0}
-                      aria-label={"Przesuń " + t.title + " wyżej"}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      className="fl-icon"
-                      onClick={() => reorder(index, index + 1)}
-                      disabled={
-                        index === (inPlan ? tracks.length : list.length) - 1
-                      }
-                      aria-label={"Przesuń " + t.title + " niżej"}
-                    >
-                      ↓
-                    </button>
-                  </>
-                )}
-                <details className="fl-row-options">
-                  <summary aria-label={"Opcje pozycji " + t.title}>•••</summary>
-                  <div>
-                    <button
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        edit(t);
-                      }}
-                    >
-                      Edytuj opis
-                    </button>
-                    <button
-                      onClick={(e) => {
-                        e.currentTarget
-                          .closest("details")
-                          ?.removeAttribute("open");
-                        setQueue([]);
-                        setPreviewId(t.id);
-                      }}
-                    >
-                      Odsłuchaj lokalnie
-                    </button>
-                    {inPlan ? (
-                      <button
-                        className="ux-menu-danger"
-                        onClick={(e) => {
-                          e.currentTarget
-                            .closest("details")
-                            ?.removeAttribute("open");
-                          setAsking({ kind: "remove", track: t });
-                        }}
-                      >
-                        Usuń z planu…
-                      </button>
-                    ) : (
-                      library && (
-                        <button
-                          className="ux-menu-danger"
-                          onClick={(e) => {
-                            e.currentTarget
-                              .closest("details")
-                              ?.removeAttribute("open");
-                            setAsking({ kind: "forget", track: t });
-                          }}
-                        >
-                          Usuń z biblioteki…
-                        </button>
-                      )
-                    )}
-                  </div>
-                </details>
-              </div>
-            </li>
-          ))}
-      </ol>
-    );
-  }
+  const rowProps = {
+    planTracks: tracks,
+    start,
+    radio,
+    library,
+    previewId: playback.previewId,
+    onPlay: (t: Track, inPlan: boolean) => {
+      if (inPlan && plan) void playback.playAll(plan.trackIds, t.id);
+      else playback.playOne(t.id);
+    },
+    onPreview: (t: Track) => playback.playOne(t.id),
+    onEdit: edit,
+    onMove: reorder,
+    onDrop: (draggedId: string, index: number) => {
+      if (plan) reorder(plan.trackIds.indexOf(draggedId), index);
+    },
+    onAsk: (kind: "remove" | "forget", track: Track) =>
+      setAsking({ kind, track }),
+  };
   return (
     <>
       <main
@@ -819,7 +427,7 @@ export function Workspace() {
             />
             <section className="fl-list-panel">
               {filtered.length ? (
-                rows(filtered, false)
+                <TrackRows list={filtered} inPlan={false} {...rowProps} />
               ) : (
                 <div className="fl-empty">
                   <h2>
@@ -860,7 +468,6 @@ export function Workspace() {
                     : "Edytuj ustawienia playlisty"
                 }
                 onClick={() => {
-                  setSettingsMode(radio ? "radio" : "playlist");
                   setModal("settings");
                 }}
               >
@@ -896,7 +503,7 @@ export function Workspace() {
                     }
                     title={radio ? "Odtwórz całą audycję" : "Odtwórz całą playlistę"}
                     disabled={!tracks.length}
-                    onClick={() => void playAll(plan.trackIds)}
+                    onClick={() => void playback.playAll(plan.trackIds)}
                   >
                     <span aria-hidden="true">▶</span>
                   </button>
@@ -907,7 +514,6 @@ export function Workspace() {
                   <button
                     className="ux-tool"
                     onClick={() => {
-                      setSettingsMode(radio ? "radio" : "playlist");
                       setModal("settings");
                     }}
                   >
@@ -1020,7 +626,6 @@ export function Workspace() {
                     ]);
                   }}
                   settings={() => {
-                    setSettingsMode("radio");
                     setModal("settings");
                   }}
                 />
@@ -1058,14 +663,15 @@ export function Workspace() {
               )}
               <section className="fl-list-panel">
                 {tracks.length ? (
-                  rows(
-                    tracks.filter((t) =>
+                  <TrackRows
+                    list={tracks.filter((t) =>
                       (t.title + " " + t.artist)
                         .toLocaleLowerCase("pl")
                         .includes(query.toLocaleLowerCase("pl")),
-                    ),
-                    true,
-                  )
+                    )}
+                    inPlan
+                    {...rowProps}
+                  />
                 ) : (
                   <div className="ux-empty-plan">
                     <h2>
@@ -1087,8 +693,6 @@ export function Workspace() {
                       <button
                         onClick={() => {
                           setTab("library");
-                          setSelected([]);
-                          setQuery("");
                           setFormError("");
                           setModal("add");
                         }}
@@ -1147,132 +751,33 @@ export function Workspace() {
           </>
         )}
       </main>
-      {asking?.kind === "remove" && plan && (
-        <ConfirmDialog
-          title={radio ? "Usunąć pozycję z audycji?" : "Usunąć utwór z playlisty?"}
-          confirmLabel="Usuń z planu"
-          onConfirm={() => remove(asking.track.id)}
-          onClose={() => setAsking(null)}
-        >
-          <p>
-            „{asking.track.title}” zniknie z planu „{plan.title}”. Zostanie w
-            bibliotece, więc możesz go dodać ponownie.
-          </p>
-        </ConfirmDialog>
-      )}
-      {asking?.kind === "forget" &&
-        (() => {
-          const track = asking.track;
-          const usedIn = store.playlists.filter((p) =>
-            p.trackIds.includes(track.id),
-          );
-          return (
-            <ConfirmDialog
-              title="Usunąć z biblioteki?"
-              confirmLabel="Usuń na zawsze"
-              onConfirm={() => {
-                void store.deleteTrack(track.id);
-                store.notify("Usunięto „" + track.title + "” z biblioteki.");
-              }}
-              onClose={() => setAsking(null)}
-            >
-              <p>
-                „{track.title}” zniknie z biblioteki
-                {usedIn.length
-                  ? " i z " +
-                    (usedIn.length === 1 ? "planu" : "planów") +
-                    ": " +
-                    usedIn.map((p) => "„" + p.title + "”").join(", ")
-                  : ""}
-                . Dołączone nagranie też zostanie usunięte.
-              </p>
-              <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
-            </ConfirmDialog>
-          );
-        })()}
-      {asking?.kind === "plan" && plan && (
-        <ConfirmDialog
-          title={radio ? "Usunąć audycję?" : "Usunąć playlistę?"}
-          confirmLabel={radio ? "Usuń audycję" : "Usuń playlistę"}
-          onConfirm={() => {
-            const title = plan.title;
-            store.deletePlaylist(plan.id);
-            navigate("/playlists");
-            store.notify("Usunięto „" + title + "”.");
-          }}
-          onClose={() => setAsking(null)}
-        >
-          <p>
-            „{plan.title}” zostanie usunięta razem z
-            kolejnością i ustawieniami. Utwory zostaną w bibliotece.
-          </p>
-          <p className="ux-confirm-warn">Tego nie da się cofnąć.</p>
-        </ConfirmDialog>
-      )}
+      <DeleteConfirmations
+        asking={asking}
+        plan={plan}
+        onRemove={remove}
+        close={() => setAsking(null)}
+      />
       {asking?.kind === "template" && plan && (
-        <Dialog title="Zapisz jako szablon" onClose={() => setAsking(null)}>
-          <form
-            className="fl-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const name = String(
-                new FormData(e.currentTarget).get("name") || "",
-              ).trim();
-              if (!name) return;
-              store.copyPlaylist(plan.id, { title: name, template: true });
-              setAsking(null);
-              store.notify(
-                "Zapisano szablon „" +
-                  name +
-                  "”. Wybierzesz go przy tworzeniu nowego planu.",
-              );
-            }}
-          >
-            <p className="fl-dialog-intro">
-              Szablon zapamięta kolejność, pozycje
-              {radio ? ", godzinę rozpoczęcia i długość audycji" : ""}. Plan
-              „{plan.title}” zostanie bez zmian.
-            </p>
-            <label>
-              Nazwa szablonu
-              <input
-                name="name"
-                required
-                maxLength={120}
-                defaultValue={plan.title}
-                data-autofocus
-              />
-            </label>
-            <div className="fl-modal-actions">
-              <Button type="submit">Zapisz szablon</Button>
-              <Button secondary type="button" onClick={() => setAsking(null)}>
-                Anuluj
-              </Button>
-            </div>
-          </form>
-        </Dialog>
+        <TemplateDialog plan={plan} close={() => setAsking(null)} />
       )}
       {plan && <PrintSheet plan={plan} tracks={tracks} />}
-      {preview && (
+      {playback.preview && (
         <Player
-          track={preview}
+          track={playback.preview}
           version={fileVersion}
-          attach={() => chooseFile(preview.id)}
-          close={() => {
-            setPreviewId("");
-            setQueue([]);
-          }}
+          attach={() => chooseFile(playback.preview!.id)}
+          close={playback.stop}
           position={
-            queue.length
-              ? `${queue.indexOf(preview.id) + 1} z ${queue.length}`
+            playback.queue.length
+              ? `${playback.queue.indexOf(playback.preview.id) + 1} z ${playback.queue.length}`
               : undefined
           }
-          nextId={nextId}
-          onPrev={prevId ? () => setPreviewId(prevId) : undefined}
-          onNext={nextId ? () => setPreviewId(nextId) : undefined}
-          onAdvance={setPreviewId}
+          nextId={playback.nextId}
+          onPrev={playback.prevId ? () => playback.jump(playback.prevId!) : undefined}
+          onNext={playback.nextId ? () => playback.jump(playback.nextId!) : undefined}
+          onAdvance={playback.jump}
           onFinished={
-            queue.length
+            playback.queue.length
               ? () => store.notify("Koniec " + (radio ? "audycji." : "playlisty."))
               : undefined
           }
@@ -1297,341 +802,31 @@ export function Workspace() {
       )}
 
       {modal === "add" && (
-        <Dialog
-          title={radio ? "Dodaj do audycji" : "Dodaj do playlisty"}
-          onClose={close}
-        >
-          <div className="ux-tabs" role="tablist" aria-label="Sposób dodawania">
-            {(
-              [
-                ["manual", "✎", "Wpisz"],
-                ["library", "♪", "Z biblioteki"],
-                ["files", "⤒", "Z pliku"],
-              ] as const
-            ).map(([value, icon, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={tab === value}
-                onClick={() => {
-                  setTab(value);
-                  setFormError("");
-                  setQuery("");
-                }}
-              >
-                <span aria-hidden="true">{icon}</span>
-                {label}
-              </button>
-            ))}
-          </div>
-          {tab === "manual" && manualForm()}
-          {tab === "library" && (
-            <div className="fl-picker">
-              <p className="fl-dialog-intro">
-                Wybierz pozycje, które chcesz dodać. Nie potrzebujesz nagrań.
-              </p>
-              {!plan ? (
-                <p>Otwórz plan, aby dodać do niego zapisane pozycje.</p>
-              ) : (
-                <>
-                  <input
-                    aria-label="Szukaj zapisanej pozycji"
-                    placeholder="Szukaj…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  {filtered.filter((t) => t.duration > 0).length === 0 && (
-                    <p className="ux-muted">
-                      {query
-                        ? "Nic nie pasuje do wyszukiwania."
-                        : "Biblioteka jest pusta. Dodaj utwór w zakładce „Wpisz”."}
-                    </p>
-                  )}
-                  <div className="fl-pick-list">
-                    {filtered
-                      .filter((t) => t.duration > 0)
-                      .map((t) => (
-                        <label key={t.id}>
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(t.id)}
-                            disabled={plan.trackIds.includes(t.id)}
-                            onChange={(e) =>
-                              setSelected((s) =>
-                                e.target.checked
-                                  ? [...s, t.id]
-                                  : s.filter((x) => x !== t.id),
-                              )
-                            }
-                          />
-                          <span>
-                            {t.title}
-                            <small>{t.artist}</small>
-                          </span>
-                          <small>
-                            {formatTime(t.duration)}
-                            {plan.trackIds.includes(t.id)
-                              ? " · już w planie"
-                              : ""}
-                          </small>
-                        </label>
-                      ))}
-                  </div>
-                  <Button
-                    disabled={!selected.length}
-                    onClick={() => {
-                      saveOrder([
-                        ...plan.trackIds,
-                        ...selected.filter((x) => !plan.trackIds.includes(x)),
-                      ]);
-                      close();
-                    }}
-                  >
-                    Dodaj wybrane ({selected.length})
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-          {tab === "files" && (
-            <div className="fl-import-options">
-              <section>
-                <h3>Masz gotową listę?</h3>
-                <p>
-                  Wczytaj CSV z tytułem, wykonawcą i czasem. JSON otworzy osobny
-                  zapisany plan.
-                </p>
-                <Button secondary onClick={() => importRef.current?.click()}>
-                  Wybierz CSV lub JSON
-                </Button>
-                <small>
-                  CSV: Tytuł;Wykonawca;Czas · np. Mój utwór;Anna;3:45
-                </small>
-              </section>
-              <section>
-                <h3>Chcesz też odsłuchiwać?</h3>
-                <p>
-                  Opcjonalnie wskaż MP3 lub WAV. Odczytamy długość, a plik
-                  zapamiętamy w tej przeglądarce — nie trzeba go wgrywać
-                  ponownie.
-                </p>
-                <Button
-                  secondary
-                  disabled={!!busy}
-                  onClick={() => audioRef.current?.click()}
-                >
-                  Wybierz pliki z komputera
-                </Button>
-                <small>
-                  {analysisAvailable
-                    ? "BPM, energia i tonacja wykryją się same: nagranie trafia na chwilę do serwera PlaylistLab i jest od razu usuwane. Pliki do odsłuchu zapamięta ta przeglądarka."
-                    : analysisNeedsLogin
-                      ? "Nagrania zostają w tej przeglądarce. Automatyczne wykrywanie BPM, energii i tonacji działa po zalogowaniu."
-                      : "Nagrania nie są nigdzie wysyłane — zapamięta je ta przeglądarka."}
-                </small>
-              </section>
-            </div>
-          )}
-        </Dialog>
+        <AddDialog
+          plan={plan}
+          radio={radio}
+          initialTab={tab}
+          itemForm={itemForm}
+          busy={busy}
+          analysisAvailable={analysisAvailable}
+          analysisNeedsLogin={analysisNeedsLogin}
+          close={close}
+          onTabChange={() => setFormError("")}
+          onAddSelected={(ids) => plan && saveOrder([...plan.trackIds, ...ids])}
+          onPickList={() => importRef.current?.click()}
+          onPickAudio={() => audioRef.current?.click()}
+        />
       )}
       {modal === "item" && (
         <Dialog title="Edytuj pozycję" onClose={close}>
-          {manualForm()}
+          {itemForm}
         </Dialog>
       )}
       {modal === "settings" && plan && (
-        <Dialog
-          title={radio ? "Edytuj audycję" : "Edytuj playlistę"}
-          onClose={close}
-        >
-          <form
-            className="fl-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              const title = String(f.get("title")).trim();
-              if (!title) return;
-              store.remember(plan.id);
-              store.savePlaylist({
-                ...plan,
-                title,
-                description: String(f.get("description") || ""),
-                mode: settingsMode,
-                ...(settingsMode === "radio"
-                  ? {
-                      startsAt: String(f.get("start")),
-                      targetSeconds: Number(f.get("minutes")) * 60,
-                    }
-                  : {}),
-              });
-              close();
-            }}
-          >
-            <label>
-              Nazwa
-              <input
-                name="title"
-                required
-                maxLength={120}
-                defaultValue={plan.title}
-              />
-            </label>
-            <label>
-              Tryb
-              <select
-                value={settingsMode}
-                onChange={(e) =>
-                  setSettingsMode(e.target.value as "playlist" | "radio")
-                }
-              >
-                <option value="playlist">Playlista</option>
-                <option value="radio">Audycja radiowa</option>
-              </select>
-            </label>
-            {settingsMode === "radio" && (
-              <div className="fl-form-grid">
-                <label>
-                  Godzina rozpoczęcia
-                  <input
-                    name="start"
-                    type="time"
-                    required
-                    defaultValue={start}
-                  />
-                </label>
-                <label>
-                  Długość audycji (min)
-                  <input
-                    name="minutes"
-                    type="number"
-                    required
-                    min="1"
-                    max="1440"
-                    defaultValue={target / 60}
-                  />
-                </label>
-              </div>
-            )}
-            <label>
-              Notatki <span>(opcjonalnie)</span>
-              <textarea
-                name="description"
-                rows={3}
-                maxLength={10000}
-                defaultValue={plan.description}
-              />
-            </label>
-            <div className="fl-modal-actions">
-              <Button>Zapisz zmiany</Button>
-              <Button secondary type="button" onClick={close}>
-                Anuluj
-              </Button>
-            </div>
-          </form>
-          <div className="ux-danger">
-            {confirmDelete ? (
-              <>
-                <p>
-                  Usunąć „{plan.title}”? Utwory zostaną w bibliotece, ale planu
-                  nie da się przywrócić.
-                </p>
-                <div className="fl-modal-actions">
-                  <button
-                    type="button"
-                    className="button ux-danger-btn"
-                    onClick={() => {
-                      const title = plan.title;
-                      store.deletePlaylist(plan.id);
-                      close();
-                      navigate("/playlists");
-                      store.notify("Usunięto plan „" + title + "”.");
-                    }}
-                  >
-                    Tak, usuń plan
-                  </button>
-                  <Button
-                    secondary
-                    type="button"
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    Nie usuwaj
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="ux-link-danger"
-                onClick={() => setConfirmDelete(true)}
-              >
-                Usuń ten plan…
-              </button>
-            )}
-          </div>
-        </Dialog>
+        <PlanSettingsDialog plan={plan} close={close} />
       )}
       {modal === "export" && plan && (
-        <Dialog title="Zapisz kopię planu" onClose={close}>
-          <p className="fl-dialog-intro">
-            Twój plan już zapisuje się na tym urządzeniu. Możesz też pobrać
-            kopię.
-          </p>
-          <div className="fl-export">
-            <section>
-              <h3>Do ponownego otwarcia</h3>
-              <p>JSON zachowa kolejność, godziny i notatki.</p>
-              <Button
-                onClick={() =>
-                  download(
-                    planJson(plan, tracks),
-                    safeName(plan.title) + ".json",
-                    "application/json",
-                  )
-                }
-              >
-                Pobierz plan JSON
-              </Button>
-            </section>
-            <section>
-              <h3>Do druku</h3>
-              <p>
-                {radio
-                  ? "Ramówka z godzinami i miejscem na notatki."
-                  : "Lista z czasami, BPM i tonacją."}{" "}
-                W oknie drukowania wybierz „Zapisz jako PDF”.
-              </p>
-              <Button
-                secondary
-                onClick={() => {
-                  close();
-                  setTimeout(() => window.print(), 50);
-                }}
-              >
-                Drukuj / PDF
-              </Button>
-            </section>
-            <section>
-              <h3>Do arkusza</h3>
-              <p>CSV zawiera listę pozycji z czasami.</p>
-              <Button
-                secondary
-                onClick={() =>
-                  download(
-                    planCsv(plan, tracks),
-                    safeName(plan.title) + ".csv",
-                    "text/csv;charset=utf-8",
-                  )
-                }
-              >
-                Pobierz listę CSV
-              </Button>
-            </section>
-          </div>
-          <p className="fl-caption">
-            Eksport zawiera informacje, bez plików muzycznych.
-          </p>
-        </Dialog>
+        <ExportDialog plan={plan} tracks={tracks} close={close} />
       )}
       {modal === "help" && <HelpDialog close={close} />}
     </>
