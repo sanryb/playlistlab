@@ -118,6 +118,29 @@ export function Workspace() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [plan?.id]);
+  // Menu „•••” przy dolnej krawędzi okna (koniec listy, odtwarzacz na dole) otwiera się do góry.
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      const d = e.target as HTMLElement;
+      if (!(d instanceof HTMLDetailsElement) || !d.open) return;
+      if (!d.matches(".fl-row-options, .min-more")) return;
+      d.classList.remove("is-up");
+      const menu = d.querySelector<HTMLElement>(":scope > div");
+      if (!menu) return;
+      const player = document.querySelector(".fl-preview");
+      const limit =
+        Math.min(
+          window.innerHeight,
+          player ? player.getBoundingClientRect().top : Infinity,
+        ) - 8;
+      const box = menu.getBoundingClientRect();
+      const top = d.getBoundingClientRect().top;
+      if (box.bottom > limit && top - box.height - 8 > 0)
+        d.classList.add("is-up");
+    };
+    document.addEventListener("toggle", onToggle, true);
+    return () => document.removeEventListener("toggle", onToggle, true);
+  }, []);
   const tracks = plan ? store.playlistTracks(plan) : [];
   const total = totalDuration(tracks),
     radio = plan?.mode === "radio",

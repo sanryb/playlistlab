@@ -2115,3 +2115,10 @@ details > div button.ux-menu-danger:hover {
     display: none;
   }
 }
+
+/* Menu „•••” przy dolnej krawędzi okna otwiera się do góry. */
+.fl-row-options.is-up > div,
+.min-more.is-up > div {
+  top: auto !important;
+  bottom: calc(100% + 6px) !important;
+}
