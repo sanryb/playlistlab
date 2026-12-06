@@ -12,6 +12,7 @@ import {
   orderProfiles,
   validMetric,
   type OrderProfile,
+  usesCamelot,
 } from "./playlistOrdering";
 import { camelot, transitions } from "./harmonic";
 
@@ -458,6 +459,13 @@ export function PlaylistEnergy({
                 radiowe i utwory bez {metricName} zachowują miejsce
                 {selected.metric === "key" ? ", a pierwszy utwór otwiera playlistę" : ""}.
               </small>
+              {selected.metric !== "key" && usesCamelot(selected.id) && (
+                <small className="energy-camelot">
+                  ◎ Uwzględnia koło Camelota: utwory o podobnej{" "}
+                  {selected.metric === "bpm" ? "prędkości" : "energii"} ustawiamy
+                  tak, żeby tonacje do siebie pasowały.
+                </small>
+              )}
             </div>
             <button
               className="fl-text"
@@ -493,13 +501,21 @@ export function PlaylistEnergy({
                       <small>
                         {isMusic(t)
                           ? selected.metric === "bpm"
-                            ? (validMetric(t, "bpm") ?? "—") + " BPM"
+                            ? (camelot(t.key) && usesCamelot(selected.id)
+                                ? camelot(t.key)!.code + " · "
+                                : "") +
+                              (validMetric(t, "bpm") ?? "—") +
+                              " BPM"
                             : selected.metric === "key"
                               ? (camelot(t.key)?.code ?? "—") +
                                 (validMetric(t, "bpm")
                                   ? " · " + Math.round(validMetric(t, "bpm")!) + " BPM"
                                   : "")
-                              : (validMetric(t, "energy") ?? "—") + "/100"
+                              : (camelot(t.key) && usesCamelot(selected.id)
+                                  ? camelot(t.key)!.code + " · "
+                                  : "") +
+                                (validMetric(t, "energy") ?? "—") +
+                                "/100"
                           : "Stałe miejsce"}
                       </small>
                     </li>
@@ -517,11 +533,13 @@ export function PlaylistEnergy({
                       : "Playlista jest już w tej kolejności."}
                   </small>
                 )}
-                {selected.metric === "key" && changed && (
-                  <small>
-                    Zgrzyty tonacji: {harmony.clashes} → {harmonyAfter.clashes}
-                  </small>
-                )}
+                {(selected.metric === "key" || usesCamelot(selected.id)) &&
+                  changed &&
+                  harmony.rated > 0 && (
+                    <small>
+                      Zgrzyty tonacji: {harmony.clashes} → {harmonyAfter.clashes}
+                    </small>
+                  )}
                 {usable < music.length && (
                   <small>
                     Brak parametrów: {music.length - usable} utworów.

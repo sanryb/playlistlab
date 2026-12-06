@@ -1,5 +1,11 @@
 # Historia zmian
 
+## 0.14.0 — klimat z kołem Camelota
+
+- Profile klimatu (Kulminacja, Pod sen, Bieganie, Nocny klimat, Poranek) biorą pod uwagę tonacje: po ułożeniu kształtu energii sąsiednie utwory o podobnej energii (do 10 pkt) zamieniają się miejscami, jeśli zmniejsza to zgrzyty na kole Camelota (`harmonicRefine`). „BPM rosnąco/malejąco” zostają ścisłym sortowaniem.
+- W podglądzie kolejności kod tonacji przy energii, notka „Uwzględnia koło Camelota” i „Zgrzyty tonacji: przed → po”.
+- Menu „•••” przy dolnej krawędzi okna otwiera się do góry.
+
 ## 0.13.2 — porządki w kodzie
 
 - `PlanWorkspace.tsx` podzielony z ~1640 na ~830 linii; nowe pliki w `src/plan/`: `ItemForm` (formularz pozycji), `TrackRows` (lista z godzinami, tonacją i akcjami), `AddDialog` (dodawanie), `PlanDialogs` (edycja planu, eksport, szablon, potwierdzenia usuwania), `SyncBadge`, `usePlayback` (kolejka odtwarzania). Działanie bez zmian — wszystkie testy przechodzą.

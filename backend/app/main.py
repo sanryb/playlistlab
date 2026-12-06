@@ -105,7 +105,7 @@ SECURITY_HEADERS = {
 def create_app(db_path: str | Path | None = None, static_dir: str | Path | None = None) -> FastAPI:
     app = FastAPI(
         title="PlaylistLab API",
-        version="0.13.1",
+        version="0.14.0",
         description="Konta użytkowników oraz zapis playlist i audycji radiowych.",
         docs_url="/api/docs",
         redoc_url=None,

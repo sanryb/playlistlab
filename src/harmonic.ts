@@ -153,3 +153,44 @@ export function harmonicOrder(tracks: Track[]): Track[] {
   slots.forEach((s, i) => (result[s.index] = path[i]));
   return result;
 }
+
+
+/** Koszt przejścia tylko po tonacji (0 = ta sama/sąsiednia, dużo = zgrzyt; brak tonacji = 0). */
+export function keyCost(a: Track, b: Track) {
+  const ka = camelot(a.key),
+    kb = camelot(b.key);
+  if (!ka || !kb) return 0;
+  const d = keyDistance(ka, kb);
+  return d <= 1 ? d : d === 2 && ka.letter === kb.letter ? 2 : 4 + d;
+}
+
+/**
+ * Dopracowanie kolejności z profilu „klimatu”: sąsiednie utwory zamieniają się
+ * miejscami, gdy `canSwap` pozwala (np. podobna energia) i zmniejsza to
+ * zgrzyty tonacji. Kształt przebiegu zostaje, poprawiają się przejścia.
+ */
+export function harmonicRefine(
+  tracks: Track[],
+  canSwap: (a: Track, b: Track) => boolean,
+): Track[] {
+  const result = [...tracks];
+  const chain = result.map((_, i) => i).filter((i) => isSong(result[i]));
+  const link = (x: number, y: number) =>
+    x < 0 || y >= chain.length ? 0 : keyCost(result[chain[x]], result[chain[y]]);
+  for (let pass = 0; pass < chain.length; pass++) {
+    let improved = false;
+    for (let k = 0; k < chain.length - 1; k++) {
+      const i = chain[k],
+        j = chain[k + 1];
+      if (!camelot(result[i].key) || !camelot(result[j].key)) continue;
+      if (!canSwap(result[i], result[j])) continue;
+      const before = link(k - 1, k) + link(k, k + 1) + link(k + 1, k + 2);
+      [result[i], result[j]] = [result[j], result[i]];
+      const after = link(k - 1, k) + link(k, k + 1) + link(k + 1, k + 2);
+      if (after < before - 1e-9) improved = true;
+      else [result[i], result[j]] = [result[j], result[i]];
+    }
+    if (!improved) break;
+  }
+  return result;
+}

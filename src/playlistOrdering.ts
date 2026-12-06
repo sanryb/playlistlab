@@ -1,6 +1,6 @@
 import type { Track } from "./types";
 import { bpmOf } from "./lib";
-import { camelot, harmonicOrder } from "./harmonic";
+import { camelot, harmonicOrder, harmonicRefine } from "./harmonic";
 
 export const orderProfiles = [
   {
@@ -84,9 +84,34 @@ function target(profile: OrderProfile, i: number, length: number) {
     return x < 0.4 ? 0.65 - x * 0.2 : (0.57 * (1 - x)) / 0.6;
   return profile === "sleep" || profile === "bpm-down" ? 1 - x : x;
 }
+/**
+ * Jak bardzo mogą się różnić sąsiednie utwory, żeby zamienić je miejscami dla
+ * lepszych przejść tonacji (koło Camelota) bez psucia kształtu „klimatu”.
+ */
+export const HARMONIC_TOLERANCE = { bpm: 3, energy: 10 } as const;
+/** Profile „klimatu”, które przy podobnej energii dobierają zgodne tonacje. */
+export const usesCamelot = (profile: OrderProfile) =>
+  profile !== "bpm-up" && profile !== "bpm-down";
+
 /** Unknown values and spoken/radio segments remain in their exact slots. */
 export function orderPlaylist(tracks: Track[], profile: OrderProfile): Track[] {
   if (profile === "harmonic") return harmonicOrder(tracks);
+  const shaped = orderByShape(tracks, profile);
+  // „BPM rosnąco/malejąco” to ścisłe sortowanie — obiecuje równy porządek tempa.
+  if (!usesCamelot(profile)) return shaped;
+  const metric = orderProfiles.find((p) => p.id === profile)!.metric as
+    | "bpm"
+    | "energy";
+  return harmonicRefine(shaped, (a, b) => {
+    const va = validMetric(a, metric),
+      vb = validMetric(b, metric);
+    return (
+      va !== null && vb !== null && Math.abs(va - vb) <= HARMONIC_TOLERANCE[metric]
+    );
+  });
+}
+
+function orderByShape(tracks: Track[], profile: OrderProfile): Track[] {
   const metric = orderProfiles.find((p) => p.id === profile)!.metric;
   const slots = tracks
     .map((track, index) => ({
